@@ -1,6 +1,12 @@
 # `features/auth` — intento
 
-**Vuota di proposito.** Il contenuto nasce con FE-M1.
+**Stato (FE-M1a).** Le fondamenta ci sono: `session.ts` (store dei token, rinnovo
+single-flight, `ensureSession`), `redirect.ts` (validazione del percorso di ritorno) e
+i loro test. Il middleware `401 → refresh → retry` vive in `src/lib/api/client.ts`, e il
+gate delle rotte in `src/routes/_auth.tsx`.
+
+**Manca tutta la UI**: i form di login e registrazione sono segnaposto, e le pagine vere
+arrivano con **FE-M1b**.
 
 ## Cosa ci va
 
@@ -47,11 +53,13 @@ rotte. Le rotte del backend sono già in piedi
 - il logout cancella i token in locale; fino a M4 del BE **non è opponibile al
   server**, e non c'è modo di aggirarlo lato client.
 
-Il punto di innesto è già pronto: `setAccessTokenProvider()` in
-`src/lib/api/client.ts`.
+I punti di innesto nel client sono `setAccessTokenProvider()` e `setSessionRecovery()`
+(`src/lib/api/client.ts`), registrati da `session.ts` al suo import. La direzione degli
+import è una sola — la sessione conosce il client, il client non conosce la sessione —
+così il middleware rinnova i token senza che i due moduli si importino a vicenda.
 
 ## Decisioni ancora aperte
 
-- cosa succede alle query in cache al logout;
+- cosa succede alle query in cache al logout: oggi `logout()` cancella i token e basta;
 - propagazione del logout tra più tab (evento `storage`): `ADR-003` la classifica
   come nice-to-have, **non** requisito di FE-M1.

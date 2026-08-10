@@ -59,6 +59,27 @@ export default tseslint.config(
     }
   },
   {
+    // `throw redirect(...)` è il modo con cui TanStack Router interrompe un
+    // `beforeLoad` per navigare altrove: l'oggetto lanciato è una `Response`,
+    // non un `Error`. Si autorizza quel tipo soltanto — la regola resta accesa
+    // per tutto il resto, anche in questi file.
+    files: ['src/routes/**/*.tsx'],
+    rules: {
+      '@typescript-eslint/only-throw-error': [
+        'error',
+        {
+          allow: [
+            {
+              from: 'package',
+              package: '@tanstack/router-core',
+              name: 'Redirect'
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
     // File di configurazione in JS: nessuna informazione di tipo disponibile.
     files: ['**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],

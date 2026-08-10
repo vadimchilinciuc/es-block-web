@@ -7,6 +7,7 @@ import {
 import { render, screen } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 
+import { session } from '@/features/auth/session';
 import { routeTree } from '@/routeTree.gen';
 
 /** Query client isolato: la cache non deve attraversare i test. */
@@ -17,7 +18,7 @@ function buildTestRouter(initialPath: string) {
 
   const router = createRouter({
     routeTree,
-    context: { queryClient },
+    context: { queryClient, session },
     history: createMemoryHistory({ initialEntries: [initialPath] })
   });
 

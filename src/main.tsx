@@ -4,13 +4,14 @@ import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createRouter } from '@tanstack/react-router';
 
+import { session } from '@/features/auth/session';
 import { queryClient } from '@/lib/query-client';
 import { routeTree } from '@/routeTree.gen';
 import '@/styles/index.css';
 
 const router = createRouter({
   routeTree,
-  context: { queryClient },
+  context: { queryClient, session },
   defaultPreload: 'intent'
 });
 

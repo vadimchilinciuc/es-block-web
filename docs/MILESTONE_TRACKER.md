@@ -117,7 +117,7 @@ backend **reale** — non con dati finti.
 ## Prerequisito
 
 - [x] Backend acceso su `:3001` e `npm run api:generate` eseguito (`ADR-002`).
-      `schema.d.ts` è il contratto vero; resta da committare
+      `schema.d.ts` è il contratto vero, ed è committato
 
 ## Decisione presa prima di scrivere codice
 
@@ -149,17 +149,25 @@ backend **reale** — non con dati finti.
 - [ ] Pagina **login** → `POST /api/public/v1/auth/login`. Il `401` mostra il messaggio
       unico del backend: la UI **non** distingue email inesistente da password sbagliata
       (`ADR-002` del backend, D4)
-- [ ] **Logout**: token cancellati in locale e cache di TanStack Query svuotata.
-      Fino a M4 del BE **non è opponibile al server** (`ADR-003`)
-- [ ] **Refresh token** → `POST /api/public/v1/auth/refresh-token`, secondo `ADR-003`:
+- [~] **Logout**: token cancellati in locale — `logout()` in
+  `src/features/auth/session.ts` (FE-M1a). **Manca** lo svuotamento della cache di
+  TanStack Query, che resta una decisione aperta.
+  Fino a M4 del BE **non è opponibile al server** (`ADR-003`)
+- [x] **Refresh token** → `POST /api/public/v1/auth/refresh-token`, secondo `ADR-003`:
       refresh in `localStorage`, access solo in memoria, token opachi.
       Requisiti verificabili: refresh **single-flight** (due richieste che si
       scontrano con un token scaduto producono **un solo** rinnovo), **un solo**
-      retry dopo il refresh, e un errore di rete che **non** cancella il token
-- [ ] Rotte protette: chi non è autenticato viene rimandato al login, e **torna dove
-      stava** dopo l'accesso
-- [ ] Un access token scaduto durante l'uso non butta fuori l'utente se il refresh
-      riesce
+      retry dopo il refresh, e un errore di rete che **non** cancella il token.
+      FE-M1a: store in `src/features/auth/session.ts`, middleware in
+      `src/lib/api/client.ts`, tutti e tre i requisiti in
+      `src/features/auth/session.test.ts`
+- [~] Rotte protette: chi non è autenticato viene rimandato al login — gate in
+  `src/routes/_auth.tsx`, con il percorso tentato passato come `redirect` e
+  **validato** contro gli open redirect (`src/features/auth/redirect.ts`).
+  Il **ritorno** effettivo dopo l'accesso si chiude con il form, in FE-M1b
+- [x] Un access token scaduto durante l'uso non butta fuori l'utente se il refresh
+      riesce — giro 401 → refresh → retry in `src/lib/api/client.ts`, verificato in
+      `src/features/auth/session.test.ts`
 
 ## Profilo
 
@@ -178,13 +186,15 @@ backend **reale** — non con dati finti.
 
 ## Qualità
 
-- [ ] `npm run typecheck` pulito
-- [ ] `npm run lint` pulito
-- [ ] `npm test` verde, con copertura di: login riuscito, `401` che non rivela quale
-      campo è sbagliato, errore di validazione mostrato sul campo giusto, rinnovo del
-      token, redirect di una rotta protetta
-- [ ] Le chiamate all'API nei test sono **mockate**: nessun test che dipende da un
-      backend acceso
+- [x] `npm run typecheck` pulito
+- [x] `npm run lint` pulito
+- [~] `npm test` verde, con copertura di: login riuscito, `401` che non rivela quale
+  campo è sbagliato, errore di validazione mostrato sul campo giusto, rinnovo del
+  token, redirect di una rotta protetta. FE-M1a copre **rinnovo del token** e
+  **redirect di una rotta protetta**; le tre voci di form arrivano con FE-M1b
+- [x] Le chiamate all'API nei test sono **mockate**: nessun test che dipende da un
+      backend acceso — `fetch` è sostituito con `vi.stubGlobal`, e il client e lo store
+      sotto test sono quelli veri
 
 ---
 

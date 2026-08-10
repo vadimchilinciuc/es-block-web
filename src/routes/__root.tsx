@@ -2,10 +2,13 @@ import type { QueryClient } from '@tanstack/react-query';
 import { Outlet, createRootRouteWithContext } from '@tanstack/react-router';
 
 import { AppShell } from '@/components/AppShell';
+import type { SessionApi } from '@/features/auth/session';
 
 /** Contesto disponibile a ogni loader di rotta. */
 export interface RouterContext {
   queryClient: QueryClient;
+  /** La sessione passa di qui: `beforeLoad` gira fuori dal render. */
+  session: SessionApi;
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({

@@ -106,15 +106,28 @@ JWT_REFRESH_TTL).
 
 ## Verifica
 
-- [ ] L'access token non compare mai in `localStorage` né in `sessionStorage`
+Verificata da FE-M1a. Dove non è indicato altro, il test è in
+`src/features/auth/session.test.ts`.
+
+- [x] L'access token non compare mai in `localStorage` né in `sessionStorage`
       (controllo a mano in DevTools, e nessuna scrittura nel codice)
-- [ ] Nessun punto del client decodifica un JWT: nessuna libreria di decode tra
+      → test «il login persiste solo il refresh token»; le tre sole scritture di
+      storage dell'app stanno in `src/features/auth/session.ts`
+- [x] Nessun punto del client decodifica un JWT: nessuna libreria di decode tra
       le dipendenze, nessuna lettura di `exp`
-- [ ] Due richieste che si scontrano con un access token scaduto producono
+      → i test girano con token **non** JWT: un decode li spaccherebbe
+- [x] Due richieste che si scontrano con un access token scaduto producono
       **un solo** `POST /auth/refresh-token` (test)
-- [ ] Un refresh fallito con 401 porta al login; un errore di rete **no** (test)
-- [ ] Il retry dopo il refresh avviene una sola volta: un 401 che si ripete non
+      → test «tre ensureSession concorrenti»
+- [x] Un refresh fallito con 401 porta al login; un errore di rete **no** (test)
+      → due test in «401 e caduta di rete non sono la stessa cosa», più
+      «con la rete caduta non si finisce al login» in `src/test/auth-gate.test.tsx`
+- [x] Il retry dopo il refresh avviene una sola volta: un 401 che si ripete non
       genera un ciclo (test)
+      → test «un 401 che si ripete dopo il rinnovo»
+
+Resta da fare a mano, quando ci sarà un login vero da eseguire (FE-M1b): la
+lettura di DevTools su un'app installata.
 
 ## Riferimenti
 
