@@ -1,12 +1,17 @@
 # `features/auth` — intento
 
-**Stato (FE-M1a).** Le fondamenta ci sono: `session.ts` (store dei token, rinnovo
+**Stato (FE-M1b).** Le fondamenta sono di FE-M1a: `session.ts` (store dei token, rinnovo
 single-flight, `ensureSession`), `redirect.ts` (validazione del percorso di ritorno) e
 i loro test. Il middleware `401 → refresh → retry` vive in `src/lib/api/client.ts`, e il
 gate delle rotte in `src/routes/_auth.tsx`.
 
-**Manca tutta la UI**: i form di login e registrazione sono segnaposto, e le pagine vere
-arrivano con **FE-M1b**.
+**La UI c'è**: `src/routes/login.tsx` e `src/routes/register.tsx` sono pagine vere.
+In questa cartella FE-M1b aggiunge `mutations.ts` (registrazione con login concatenato,
+accesso, uscita) e `validation.ts` (vincoli client). Le pagine **usano** `session.ts`,
+non lo reimplementano: nessuna delle due tocca i token direttamente.
+
+I flussi sono coperti da `src/test/register-flow.test.tsx` e
+`src/test/login-flow.test.tsx`.
 
 ## Cosa ci va
 
@@ -58,8 +63,29 @@ I punti di innesto nel client sono `setAccessTokenProvider()` e `setSessionRecov
 import è una sola — la sessione conosce il client, il client non conosce la sessione —
 così il middleware rinnova i token senza che i due moduli si importino a vicenda.
 
+## Vincoli di validazione: perché sono scritti a mano
+
+`openapi-typescript` traduce i **tipi**, non i vincoli: `minLength` e `format` non
+sopravvivono alla generazione, e in `schema.d.ts` `username` è uno `string` come tutti
+gli altri. `validation.ts` contiene quindi una **copia dichiarata** di
+`USERNAME_MIN_LENGTH` (3) e `PASSWORD_MIN_LENGTH` (8) del backend
+(`src/schemas/auth/auth.schema.ts`), non una regola decisa qui. La validazione che conta
+resta quella del server: se le due divergono vince il `400`, che finisce sul campo.
+
+## Decisioni prese in FE-M1b
+
+- **Al logout la cache di TanStack Query si svuota** (`useLogout()`): i dati personali
+  non sopravvivono alla sessione. Su una PWA installata il dispositivo condiviso è la
+  norma, non l'eccezione.
+- **Il login accetta solo l'email**, perché è ciò che il contratto chiede: non esiste un
+  accesso per nome utente, e non lo si simula lato client.
+
 ## Decisioni ancora aperte
 
-- cosa succede alle query in cache al logout: oggi `logout()` cancella i token e basta;
+- **Il logout _forzato_ dal middleware** (`onSessionLost`, quando il refresh risponde
+  `401`) cancella i token ma **non** svuota la cache: lo svuotamento vive in un hook di
+  React, mentre `onSessionLost` è registrato da `session.ts` fuori dal render. Allinearli
+  richiederebbe di modificare lo store, che `ADR-003` congela: **non fatto di proposito**,
+  da decidere insieme.
 - propagazione del logout tra più tab (evento `storage`): `ADR-003` la classifica
   come nice-to-have, **non** requisito di FE-M1.

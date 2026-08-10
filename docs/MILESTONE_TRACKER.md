@@ -1,7 +1,10 @@
 # es-block-web — Milestone Tracker
 
-**Ultimo aggiornamento:** 10/08/2026 — contratto API rigenerato dallo spec reale, **nulla committato**
-**Milestone attiva:** nessuna. La prossima da aprire è **FE-M1**.
+**Ultimo aggiornamento:** 11/08/2026 — FE-M1b: design token semantici, `FormField`, le tre
+pagine di auth e profilo, 30 test verdi. **Nulla committato**
+**Milestone attiva:** **FE-M1**. Auth e profilo sono chiusi contro il backend reale;
+restano aperte le voci di «App installabile» (tre verifiche a mano, più l'invito
+all'installazione, che è codice ancora da scrivere) e l'error boundary di rotta radice.
 
 **Regola:** si lavora su una milestone alla volta, e ogni componente nuovo deve chiudere
 una voce esplicita della checklist. Dopo ogni blocco completato, questo file si aggiorna.
@@ -132,27 +135,45 @@ backend **reale** — non con dati finti.
 
 ## App installabile
 
+FE-M1b ha verificato ciò che è verificabile da riga di comando: su `npm run preview`,
+`manifest.webmanifest` risponde `200 application/manifest+json` e `sw.js`
+`200 text/javascript` (il `Content-Type`, non il solo status — trappola 1 di
+`docs/ENVIRONMENT_NOTES.md`). Il resto richiede un browser vero, o codice non ancora
+scritto.
+
 - [ ] Chrome propone l'installazione da `npm run preview` servito su `localhost`
+      — **verifica a mano**
 - [ ] L'app installata si apre in finestra propria, senza barra del browser
-- [ ] Icona e nome corretti su Android e su desktop
+      — **verifica a mano**
+- [ ] Icona e nome corretti su Android e su desktop — **verifica a mano**
 - [ ] Un invito all'installazione nella UI, mostrato una sola volta e chiudibile
       (senza store, l'installazione non si scopre da sola — `ADR-001`)
+      — **non è una verifica: è codice non ancora scritto**, e non rientrava in FE-M1b
 - [ ] Verificato che un reload dopo un deploy non serva codice vecchio
+      — **verifica a mano**, e oggi l'aggiornamento del service worker non viene
+      comunicato all'utente (debito noto in `CLAUDE.md`)
 
 ## Auth contro l'API vera
 
-- [ ] Pagina **registrazione** → `POST /api/public/v1/auth/register` (solo `username`,
+- [x] Pagina **registrazione** → `POST /api/public/v1/auth/register` (solo `username`,
       `email`, `password`), con gli errori di validazione mostrati **sul campo** che li
-      ha causati (via `ApiError.detailFor`)
-- [ ] Il `201` di register **non porta token**: dopo la registrazione il client esegue
-      `login` da solo. Un register che lascia l'utente fuori è la voce non chiusa
-- [ ] Pagina **login** → `POST /api/public/v1/auth/login`. Il `401` mostra il messaggio
+      ha causati (via `ApiError.detailFor`) — `src/routes/register.tsx`, test «il 409 con
+      details finisce sul campo» in `src/test/register-flow.test.tsx`
+- [x] Il `201` di register **non porta token**: dopo la registrazione il client esegue
+      `login` da solo — `useRegister()` in `src/features/auth/mutations.ts`, test «il 201
+      concatena il login» (che conta **un solo** `POST /auth/login`). Se quel login
+      fallisce l'account esiste comunque, e si va a `/login` con il messaggio giusto
+      invece di far ritentare una registrazione che darebbe 409 — test «se il login dopo
+      il 201 fallisce»
+- [x] Pagina **login** → `POST /api/public/v1/auth/login`. Il `401` mostra il messaggio
       unico del backend: la UI **non** distingue email inesistente da password sbagliata
-      (`ADR-002` del backend, D4)
-- [~] **Logout**: token cancellati in locale — `logout()` in
-  `src/features/auth/session.ts` (FE-M1a). **Manca** lo svuotamento della cache di
-  TanStack Query, che resta una decisione aperta.
-  Fino a M4 del BE **non è opponibile al server** (`ADR-003`)
+      (`ADR-002` del backend, D4) — `src/routes/login.tsx`, test «il 401 dà un messaggio
+      generico in testa, mai appeso a un campo» in `src/test/login-flow.test.tsx`
+- [x] **Logout**: token cancellati in locale (`logout()` in
+      `src/features/auth/session.ts`, FE-M1a) **e cache di TanStack Query svuotata** —
+      decisione presa in FE-M1b: i dati personali non sopravvivono alla sessione.
+      `useLogout()` in `src/features/auth/mutations.ts`, test «uscendo dalla sessione la
+      cache non sopravvive». Fino a M4 del BE **non è opponibile al server** (`ADR-003`)
 - [x] **Refresh token** → `POST /api/public/v1/auth/refresh-token`, secondo `ADR-003`:
       refresh in `localStorage`, access solo in memoria, token opachi.
       Requisiti verificabili: refresh **single-flight** (due richieste che si
@@ -161,37 +182,55 @@ backend **reale** — non con dati finti.
       FE-M1a: store in `src/features/auth/session.ts`, middleware in
       `src/lib/api/client.ts`, tutti e tre i requisiti in
       `src/features/auth/session.test.ts`
-- [~] Rotte protette: chi non è autenticato viene rimandato al login — gate in
-  `src/routes/_auth.tsx`, con il percorso tentato passato come `redirect` e
-  **validato** contro gli open redirect (`src/features/auth/redirect.ts`).
-  Il **ritorno** effettivo dopo l'accesso si chiude con il form, in FE-M1b
+- [x] Rotte protette: chi non è autenticato viene rimandato al login — gate in
+      `src/routes/_auth.tsx`, con il percorso tentato passato come `redirect` e
+      **validato** contro gli open redirect (`src/features/auth/redirect.ts`).
+      Il **ritorno** dopo l'accesso è chiuso da FE-M1b: test «dopo l'accesso si torna
+      dove si stava andando» (`?redirect=/profile` → `/profile`) e «un redirect verso
+      un'altra origin non viene seguito» (`?redirect=//evil.com` → `/`)
 - [x] Un access token scaduto durante l'uso non butta fuori l'utente se il refresh
       riesce — giro 401 → refresh → retry in `src/lib/api/client.ts`, verificato in
       `src/features/auth/session.test.ts`
 
 ## Profilo
 
-- [ ] Pagina profilo → `GET /api/public/v1/profile`
-- [ ] Modifica profilo → `PUT`, con la cache invalidata dopo il salvataggio
-- [ ] I ruoli sono trattati come **array** (un utente può essere Player e Referee)
+- [x] Pagina profilo → `GET /api/public/v1/profile` — `src/routes/_auth/profile.tsx`,
+      query in `src/features/profile/queries.ts` con chiave dedicata (`PROFILE_QUERY_KEY`)
+- [x] Modifica profilo → `PUT`, con la cache **aggiornata** dal `200` (`setQueryData`)
+      invece che invalidata: la risposta porta già il profilo intero, e un refetch
+      chiederebbe al backend un dato appena ricevuto. Il `409` va **sul campo email**
+      (test «il 409 del salvataggio finisce sul campo email»)
+- [x] I ruoli sono trattati come **array** (un utente può essere Player e Referee)
+- [x] Cancellazione dell'account: conferma esplicita a due passi **in pagina** (non
+      `window.confirm`), `204` → sessione chiusa e cache svuotata — test «la
+      cancellazione chiede conferma, poi chiude la sessione e svuota la cache»
 
 ## Errori a UI
 
-- [ ] Ogni stato di errore ha una resa visibile: nessuna schermata vuota senza
-      spiegazione, nessun errore solo in console
-- [ ] `4xx` con `details` → messaggio sul campo; `4xx` senza `details` → messaggio in
-      testa al form; `5xx` → messaggio generico e possibilità di **ritentare**
-- [ ] Errore di rete (backend spento) distinto da errore applicativo
-- [ ] Error boundary di rotta: un'eccezione in un componente non produce pagina bianca
+- [x] Ogni stato di errore ha una resa visibile: nessuna schermata vuota senza
+      spiegazione, nessun errore solo in console — nelle tre pagine di FE-M1b
+- [x] `4xx` con `details` → messaggio sul campo (`FormField`, legato via
+      `aria-describedby`); `4xx` senza `details` → messaggio in testa al form
+      (`FormAlert`); `5xx` → messaggio generico e possibilità di **ritentare**
+      (il submit resta premibile, il profilo ha un bottone «Riprova»)
+- [x] Errore di rete (backend spento) distinto da errore applicativo —
+      `NETWORK_ERROR_MESSAGE` in `src/lib/api/errors.ts`, test «un errore di rete si
+      distingue dal 401 e non svuota il form»
+- [~] Error boundary di rotta: c'è sul layout protetto (`errorComponent` in
+  `src/routes/_auth.tsx`, test «con la rete caduta non si finisce al login»).
+  **Manca** un error boundary sulla rotta radice: un'eccezione fuori dall'area
+  protetta produce ancora una pagina bianca
 
 ## Qualità
 
 - [x] `npm run typecheck` pulito
 - [x] `npm run lint` pulito
-- [~] `npm test` verde, con copertura di: login riuscito, `401` che non rivela quale
-  campo è sbagliato, errore di validazione mostrato sul campo giusto, rinnovo del
-  token, redirect di una rotta protetta. FE-M1a copre **rinnovo del token** e
-  **redirect di una rotta protetta**; le tre voci di form arrivano con FE-M1b
+- [x] `npm test` verde (**30 test**), con copertura di: login riuscito
+      (`src/test/login-flow.test.tsx`), `401` che non rivela quale campo è sbagliato
+      (stesso file), errore di validazione mostrato sul campo giusto
+      (`src/test/register-flow.test.tsx`, `src/test/profile-flow.test.tsx`), rinnovo
+      del token (`src/features/auth/session.test.ts`) e redirect di una rotta protetta
+      (`src/test/auth-gate.test.tsx`)
 - [x] Le chiamate all'API nei test sono **mockate**: nessun test che dipende da un
       backend acceso — `fetch` è sostituito con `vi.stubGlobal`, e il client e lo store
       sotto test sono quelli veri

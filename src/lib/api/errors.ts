@@ -54,6 +54,36 @@ export class ApiError extends Error {
 }
 
 /**
+ * Quando la richiesta non è mai arrivata a destinazione. È un caso diverso da
+ * qualsiasi `4xx`/`5xx` — non c'è un `message` del backend da mostrare, perché
+ * non c'è stata una risposta — e la UI deve dirlo in modo distinguibile: chi
+ * legge «credenziali non valide» mentre in realtà è il wifi a essere caduto
+ * cambia la password per niente.
+ */
+export const NETWORK_ERROR_MESSAGE =
+  'Impossibile contattare il server. Controlla la connessione e riprova.';
+
+/**
+ * Il messaggio da mostrare in testa a un form. Per un `ApiError` è quello del
+ * backend, già in italiano (`API_CONVENTIONS.md`) e da non riscrivere qui;
+ * per tutto il resto — rete caduta, eccezione inattesa — è quello generico.
+ */
+export function formErrorMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : NETWORK_ERROR_MESSAGE;
+}
+
+/**
+ * Il messaggio per un campo, se il backend lo ha rifiutato nominandolo.
+ * `path` è un **puntatore JSON** (`/email`), come lo produce il backend.
+ */
+export function fieldErrorFrom(
+  error: unknown,
+  path: string
+): string | undefined {
+  return error instanceof ApiError ? error.detailFor(path) : undefined;
+}
+
+/**
  * Costruisce un `ApiError` da una risposta HTTP fallita, senza mai fidarsi
  * del corpo: una risposta malformata (proxy, gateway, backend giù) non deve
  * trasformarsi in un `undefined` che risale silenziosamente fino alla UI.

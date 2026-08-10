@@ -1,6 +1,9 @@
 # `features/profile` — intento
 
-**Vuota di proposito.** Il contenuto nasce con FE-M1.
+**Stato (FE-M1b).** La cartella ha il suo primo contenuto: `queries.ts` — lettura,
+aggiornamento e cancellazione del profilo, con `PROFILE_QUERY_KEY` come chiave stabile.
+La pagina è `src/routes/_auth/profile.tsx`, i flussi sono in
+`src/test/profile-flow.test.tsx`.
 
 ## Cosa ci va
 
@@ -32,8 +35,25 @@ backend (`ES-BLOCK-FASTIFY/src/routes/api/public/v1/profile/`):
   mostrato sul campo, non in testa al form. È l'unico caso in cui un salvataggio
   di profilo fallisce per colpa di un dato altrui.
 
+## Decisioni prese in FE-M1b
+
+- **Il `200` del `PUT` aggiorna la cache con `setQueryData`**, non con
+  un'invalidazione: la risposta porta il profilo intero, e un refetch chiederebbe al
+  backend un dato che ha appena finito di mandare.
+- **Il `409` del `PUT` si mostra sul campo email.** Il backend non lo accompagna con
+  `details`, quindi l'associazione al campo la fa la pagina — ed è il caso documentato
+  qui sopra.
+- **Campi vuoti omessi dal `PUT`**: `avatar` vuole `minLength: 1` e `platforms`
+  `minItems: 1`, quindi mandarli vuoti «per completezza» tornerebbe indietro come `400`.
+  I social vuoti si mandano invece come `null`, che è il modo in cui il contratto li
+  cancella. **Conseguenza da sapere**: oggi non c'è modo di _cancellare_ un avatar già
+  impostato, solo di sostituirlo.
+- **Cancellazione dell'account**: conferma a due passi in pagina, non `window.confirm`
+  (non è stilabile, e in una PWA installata sembra un errore di sistema).
+
 ## Decisioni ancora aperte
 
 - se il profilo si carica una volta all'avvio (query condivisa) o per pagina;
 - quali campi sono modificabili dall'utente e quali solo da un Admin;
-- avatar e upload immagini: **non** ci sono rotte per farlo, oggi.
+- avatar e upload immagini: **non** ci sono rotte per farlo, oggi — il campo accetta un
+  URL, che è tutto ciò che il contratto permette.

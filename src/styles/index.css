@@ -3,21 +3,41 @@
 /*
  * Tema dark, unico. Non esiste un tema chiaro: aggiungerlo è una decisione di
  * prodotto, non un default da lasciare acceso «nel caso».
- * I token stanno qui e si usano via classi Tailwind (bg-surface, text-muted, …).
+ *
+ * REGOLA, senza eccezioni: i componenti usano **solo** i token semantici qui
+ * sotto (`bg-surface`, `text-muted`, `border-border`, `text-danger`, …) e mai
+ * una palette grezza di Tailwind (`bg-zinc-900`, `text-red-500`, …). Un colore
+ * grezzo sparso in una pagina è un token che non esiste: al primo ritocco del
+ * tema resta indietro, e non c'è modo di accorgersene se non a occhio.
+ * Tipografia e spaziatura restano invece le scale di default di Tailwind: non
+ * se ne inventano di nuove.
+ *
+ * Contrasto verificato sul fondo (`--color-bg`), minimo AA (4.5:1):
+ * fg 16.0:1 · muted 7.4:1 · brand 11.1:1 · success 10.0:1 · danger 7.0:1.
  */
 @theme {
+  /* Superfici, dal fondo verso l'alto. */
   --color-bg: #0b0f14;
   --color-surface: #121822;
   --color-surface-raised: #1a2230;
   --color-border: #263041;
 
+  /* Testo: pieno e attenuato. Non esiste un terzo livello più spento: sotto
+     questo contrasto non si legge su un telefono alla luce del sole. */
   --color-fg: #e6edf6;
   --color-muted: #93a1b5;
 
+  /* Accento e stati. `success` è distinto dal brand di proposito: «è andata
+     bene» e «questo è il colore del prodotto» sono due messaggi diversi. */
   --color-brand: #4ade80;
   --color-brand-contrast: #06210f;
   --color-danger: #f87171;
+  --color-success: #34d399;
   --color-warning: #fbbf24;
+
+  /* Anello di focus: un token a sé, così l'unico modo di navigare da tastiera
+     non dipende dal colore di accento se questo cambia. */
+  --color-ring: #4ade80;
 
   --font-sans:
     'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -48,7 +68,7 @@
   /* Il focus visibile non si toglie mai: è l'unico modo di navigare da
      tastiera, e i flussi Creator/Referee sono da desktop. */
   :focus-visible {
-    outline: 2px solid var(--color-brand);
+    outline: 2px solid var(--color-ring);
     outline-offset: 2px;
   }
 }
