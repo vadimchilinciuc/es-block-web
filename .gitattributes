@@ -1,0 +1,13 @@
+# I file di testo si normalizzano a LF nel repo, qualunque sia il sistema di chi
+# scrive: senza questo, una macchina con `core.autocrlf=false` committerebbe CRLF
+# e ogni diff successivo apparirebbe come «tutto il file è cambiato».
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.woff2 binary
+
+# Generati: nascondili dai diff di GitHub, ma restano versionati.
+src/routeTree.gen.ts linguist-generated=true
+src/lib/api/schema.d.ts linguist-generated=true
+package-lock.json linguist-generated=true

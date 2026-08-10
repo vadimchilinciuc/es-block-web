@@ -1,0 +1,54 @@
+@import 'tailwindcss';
+
+/*
+ * Tema dark, unico. Non esiste un tema chiaro: aggiungerlo è una decisione di
+ * prodotto, non un default da lasciare acceso «nel caso».
+ * I token stanno qui e si usano via classi Tailwind (bg-surface, text-muted, …).
+ */
+@theme {
+  --color-bg: #0b0f14;
+  --color-surface: #121822;
+  --color-surface-raised: #1a2230;
+  --color-border: #263041;
+
+  --color-fg: #e6edf6;
+  --color-muted: #93a1b5;
+
+  --color-brand: #4ade80;
+  --color-brand-contrast: #06210f;
+  --color-danger: #f87171;
+  --color-warning: #fbbf24;
+
+  --font-sans:
+    'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    /* Mobile-first: la safe area dei device con notch è un vincolo di layout,
+       non un dettaglio da correggere dopo. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Il focus visibile non si toglie mai: è l'unico modo di navigare da
+     tastiera, e i flussi Creator/Referee sono da desktop. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
