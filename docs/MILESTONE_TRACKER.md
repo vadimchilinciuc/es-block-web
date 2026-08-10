@@ -207,6 +207,9 @@ una bozza `[?]` **dipendente dal BE**: FE-M1 viene prima, e finché M2 del backe
 - [?] Distinzione visiva chiara tra identità (clan) e formazione (squad)
 - [?] Ruoli dentro il clan: chi può invitare, chi può sciogliere — **da definire con il
   backend**
+- [?] **Squad mono-piattaforma**, con un campo `platform` — decisione già presa dal
+  backend per la sua M3: lo schema `Squad` cambierà, e la UI delle squad nasce con la
+  piattaforma come attributo strutturale, non come filtro aggiunto dopo
 
 ---
 
@@ -230,6 +233,9 @@ bracket e la macchina a stati del torneo sono esplicitamente segnati come mancan
 - [?] Vista Referee per le dispute: due screenshot affiancati, desktop-first. La
   proposta dell'AI si mostra **sempre** come proposta, mai come esito
   (`PROJECT_CONTEXT.md` §5, confine 7)
+- [?] Decisioni di prodotto **già prese lato backend**: le piattaforme ammesse le sceglie
+  il Creator (singola o cross), e la v1 fa **single elimination**. Le rotte entrano nel
+  contratto solo a **M3-B conclusa**: fino ad allora qui non c'è nulla da tipizzare
 
 ---
 

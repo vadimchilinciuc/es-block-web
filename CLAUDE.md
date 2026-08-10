@@ -84,10 +84,9 @@ un hook della feature.
 10. **Accessibilità**: ogni controllo interattivo è raggiungibile da tastiera e ha un
     nome accessibile. I test si scrivono con `getByRole`, non con `data-testid`.
 
-**Convenzioni da definire** (non improvvisare, chiedi): dove vive l'access token e come
-si rinnova, gestione degli stati di caricamento/errore condivisi, design system e
-libreria di componenti, i18n, strategia offline oltre al precache dell'app shell,
-telemetria.
+**Convenzioni da definire** (non improvvisare, chiedi): dove vive l'access token e come si
+rinnova, gestione degli stati di caricamento/errore condivisi, design system e libreria di
+componenti, i18n, strategia offline oltre al precache dell'app shell, telemetria.
 
 ## Design
 
@@ -100,6 +99,8 @@ l'accesso. Dettaglio in `docs/PROJECT_CONTEXT.md`.
 - `docs/MILESTONE_TRACKER.md` — stato reale e prossimi passi
 - `docs/PROJECT_CONTEXT.md` — visione, confini, decisioni
 - `docs/adr/` — decisioni architetturali (`ADR-000-template.md` è il template)
+- `docs/ENVIRONMENT_NOTES.md` — **ambiente Windows**: trappole note e verificate. Leggerlo
+  prima di diagnosticare problemi di porte, build o dev server
 - `src/lib/api/README.md` — come si rigenera e si usa il client
 - `src/features/*/README.md` — cosa ci va e cosa è ancora da decidere
 - **Backend** (sola lettura): `../ES-BLOCK-FASTIFY/docs/API_CONVENTIONS.md`,
@@ -142,9 +143,8 @@ se sì, o se non lo sai, aprine uno nuovo.
 - Aggiorna `docs/MILESTONE_TRACKER.md` dopo ogni blocco completato.
 - **Report di fine task**: al termine di **ogni** task scrivi il report in
   `docs/LAST_REPORT.md`, sovrascrivendo il precedente (cosa fatto, file toccati, comandi
-  eseguiti con esito, comandi **non** eseguiti e perché, problemi aperti). Va scritto
-  anche se il task fallisce o viene interrotto, e anche per i task **read-only**: il
-  vincolo di sola lettura riguarda codice e documenti del progetto, non il report di
-  processo (in quel caso «file toccati: nessuno» è a sua volta un'informazione).
-  Il file è in `.gitignore`.
+  eseguiti con esito, comandi **non** eseguiti e perché, problemi aperti). Va scritto anche
+  se il task fallisce o viene interrotto, e anche per i task **read-only**: il vincolo di
+  sola lettura riguarda codice e documenti del progetto, non il report di processo (in quel
+  caso «file toccati: nessuno» è a sua volta un'informazione). Il file è in `.gitignore`.
 - Rispondimi in italiano.
