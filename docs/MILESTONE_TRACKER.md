@@ -1,10 +1,11 @@
 # es-block-web — Milestone Tracker
 
-**Ultimo aggiornamento:** 11/08/2026 — FE-M1c: svuotamento della cache anche sul logout
-**forzato**, error boundary di rotta radice, 32 test verdi. **Nulla committato**
-**Milestone attiva:** **FE-M1**. Il codice di FE-M1 è chiuso: restano aperte **solo le due
-verifiche a mano**, a carico di Sanji (installazione da Chrome, e DevTools sul criterio 1
-di `ADR-003`). L'invito all'installazione nella UI è uscito dalla milestone → Backlog.
+**Ultimo aggiornamento:** 11/08/2026 — le due verifiche a mano sono state eseguite:
+**FE-M1 è chiusa sul risultato**. L'app si installa da Chrome e si apre in finestra
+propria; DevTools conferma il criterio 1 di `ADR-003` (solo il refresh token è persistito).
+**Milestone attiva:** nessuna — FE-M1 completata l'11/08/2026, FE-M2 è ancora una bozza
+dipendente dal backend. L'invito all'installazione nella UI è uscito dalla milestone →
+Backlog.
 
 **Regola:** si lavora su una milestone alla volta, e ogni componente nuovo deve chiudere
 una voce esplicita della checklist. Dopo ogni blocco completato, questo file si aggiorna.
@@ -141,19 +142,22 @@ FE-M1b ha verificato ciò che è verificabile da riga di comando: su `npm run pr
 `docs/ENVIRONMENT_NOTES.md`). Il resto richiede un browser vero, o codice non ancora
 scritto.
 
-Restano **due verifiche a mano**, entrambe **a carico di Sanji**: non sono codice da
-scrivere, sono un browser da aprire.
+Le **due verifiche a mano** sono state eseguite da Sanji: non erano codice da scrivere,
+era un browser da aprire.
 
-- [ ] **Installazione da Chrome** — `npm run preview` su `localhost`, poi il click su
-      «Installa». Nello stesso passaggio si guardano: che Chrome proponga l'installazione;
-      che l'app installata si apra in finestra propria, senza barra del browser; che icona
-      e nome siano corretti su desktop e su Android; che un reload dopo un nuovo build non
-      serva codice vecchio (oggi l'aggiornamento del service worker non viene comunicato
-      all'utente — debito noto in `CLAUDE.md`)
-- [ ] **DevTools sull'app installata** — criterio 1 di `ADR-003`: l'access token non
+- [x] **Installazione da Chrome, su desktop** — `npm run preview` su `localhost`, poi il
+      click su «Installa»: che Chrome proponga l'installazione, e che l'app installata si
+      apra in finestra propria, senza barra del browser — **verificato 11/08/2026**
+      **Esito:** Chrome propone l'installazione, l'app si apre in finestra propria, la voce
+      ES-BLOCK compare nel menu Start e la riapertura dall'icona funziona.
+      Due controlli che stavano in questa voce **non** sono stati fatti qui e sono usciti
+      da FE-M1 → Backlog: icona e nome su Android, e il reload dopo un nuovo build
+- [x] **DevTools sull'app installata** — criterio 1 di `ADR-003`: l'access token non
       compare né in `localStorage` né in `sessionStorage`. È l'unico criterio dell'ADR che
       i test non possono chiudere da soli, ed è segnato lì come «da fare a mano quando ci
-      sarà un login vero»
+      sarà un login vero» — **verificato 11/08/2026**
+      **Esito:** in Local Storage la sola chiave `es-block:refresh-token`, Session Storage
+      vuoto, e l'access token — visibile nella risposta di `/auth/login` — non è persistito
 
 ## Auth contro l'API vera
 
@@ -263,6 +267,12 @@ idee: sono cose che qualcuno ha già deciso di non fare adesso.
       Richiede di intercettare `beforeinstallprompt`, uno stato «già rifiutato» da
       persistere, e un punto in cui mostrarlo senza coprire il contenuto: è un pezzo di
       prodotto, non una rifinitura
+- [ ] **Icona e nome corretti su Android** — verifica a mano uscita da FE-M1 l'11/08/2026:
+      richiede di servire la build in rete verso un telefono, non `localhost`. Da fare
+      quando ci sarà un hosting, o un giro di test mobile dedicato
+- [ ] **Un reload dopo un nuovo build non serve codice vecchio** — verifica a mano uscita
+      da FE-M1 l'11/08/2026: è legata al debito già registrato sull'`autoUpdate`
+      silenzioso qui sotto, e si verifica al primo ciclo di deploy reale, non in locale
 - [ ] Comunicare all'utente l'aggiornamento del service worker: oggi `autoUpdate`
       aggiorna in silenzio al reload (debito noto in `CLAUDE.md`)
 - [ ] Propagazione del logout tra più tab (evento `storage`): `ADR-003` la classifica
