@@ -97,8 +97,13 @@ export const CLANS_PAGE_SIZE = 20;
  */
 export const CLAN_SQUADS_PAGE_SIZE = 10;
 
-/** La prima pagina secondo il contratto: `page` è 1-based, non 0-based. */
-export const FIRST_PAGE = 1;
+/**
+ * `FIRST_PAGE` e `pageCount` vivono in `lib/pagination`: paginano anche i
+ * tornei, e non sono un concetto di questo dominio. Si ri-esportano da qui
+ * perché le pagine dei clan li importano da questo file da FE-M2a, e spostare
+ * gli import non aggiungerebbe niente.
+ */
+export { FIRST_PAGE, pageCount } from '@/lib/pagination';
 
 /**
  * Chiavi di cache scritte per esteso, nel file che le usa.
@@ -188,13 +193,4 @@ export function useSquad(squadId: string) {
     queryFn: () =>
       unwrap(api.GET(SQUAD_DETAIL_PATH, { params: { path: { squadId } } }))
   });
-}
-
-/**
- * Quante pagine copre un totale. È `1` anche quando non c'è niente: una lista
- * vuota è «pagina 1 di 1», non «pagina 1 di 0».
- */
-export function pageCount(total: number, limit: number): number {
-  if (limit <= 0) return FIRST_PAGE;
-  return Math.max(FIRST_PAGE, Math.ceil(total / limit));
 }

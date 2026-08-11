@@ -17,8 +17,10 @@ punti — esattamente come `ADR-002` vuole che un cambio di contratto si manifes
 gli errori di dominio a schermo e il flusso verificato contro il backend vero. Le tre
 lacune del contratto aperte da FE-M2a sono chiuse tutte e tre: il dettaglio clan elenca
 le sue squad, le persone hanno un nome, e le pagine clan sono fuori dal gate.
-**Prossima milestone da scegliere**: FE-M3 (tornei) o FE-M4 (economia e leghe), entrambe
-in bozza e entrambe sbloccate dal contratto.
+**Milestone attiva: FE-M3 — Tornei e bracket**, divisa in **FE-M3a** (lettura pubblica:
+elenco, dettaglio, tabellone — **chiusa**) e **FE-M3b** (azioni, non iniziata). FE-M3a
+lascia aperta una lacuna verso il backend: **i partecipanti di un torneo pubblico non
+hanno un nome**, solo l'id.
 L'invito all'installazione nella UI è uscito da FE-M1 → Backlog.
 
 **Regola:** si lavora su una milestone alla volta, e ogni componente nuovo deve chiudere
@@ -516,40 +518,91 @@ nessuno ha preso.
 
 ---
 
-# FE-M3 — Tornei e bracket _(bozza)_
+# FE-M3 — Tornei e bracket **(milestone attiva)**
 
-`[?]` **Bozza.** Dipende da **M3 del backend**, non ancora iniziata. Nel backend il
-bracket e la macchina a stati del torneo sono esplicitamente segnati come mancanti.
+Aperta l'11/08/2026 e divisa in due: **FE-M3a** è la lettura pubblica ed è **chiusa**,
+**FE-M3b** sono le azioni e non è iniziata. La divisione segue il confine del contratto:
+tutto ciò che si legge senza token sta in M3a, tutto ciò che richiede un ruolo in M3b.
 
-- [?] Elenco tornei con filtri e **paginazione** nel formato di `API_CONVENTIONS.md`
-  (`page`/`limit`, risposta `{ data, page, limit, total }`)
-- [?] Pagina di dettaglio di un torneo, **apribile da link condiviso** senza login:
-  è il fulcro del go-to-market (`ADR-001`)
-- [?] Iscrizione di una squad, con il costo del biglietto mostrato **prima** di
-  confermare
-- [?] **Bracket**: è il componente più difficile del prodotto. Deve essere leggibile su
-  un telefono (mobile-first) senza diventare uno scroll infinito
-- [?] Calendario delle partite e stato in tempo reale — `[?]` polling o qualcosa di
-  push: **il backend oggi non ha WebSocket né SSE**
-- [?] Inserimento del risultato e upload dello screenshot (dipende anche da **M5** del
-  backend)
-- [?] Vista Referee per le dispute: due screenshot affiancati, desktop-first. La
-  proposta dell'AI si mostra **sempre** come proposta, mai come esito
-  (`PROJECT_CONTEXT.md` §5, confine 7)
-- [?] Decisioni di prodotto **già prese lato backend**: le piattaforme ammesse le sceglie
-  il Creator (singola o cross), e la v1 fa **single elimination**. Le rotte entravano nel
-  contratto solo a **M3-B conclusa**: **sono arrivate con la rigenerazione
-  dell'11/08/2026** — 11 percorsi `tournaments` (elenco pubblico, dettaglio,
-  `open-registration`, `register`, `withdraw`, `start`, risultato e correzione di un
-  match, `assign-referee`, `cancel`, `events`) e i tipi `Tournament`, `Bracket`,
-  `TournamentPage`, `TournamentEvent`, `TournamentEventPage`. Da qui in poi c'è da
-  tipizzare: nessun codice li usa ancora
-- [?] **`payout_anomaly`**, evento di torneo entrato con la rigenerazione di M4 e
-  **documentato l'11/08**: è **riservato** — lo vedono Creator, Referee e Admin, non il
-  pubblico — e si risolve per via **amministrativa**, non da questa UI. Va reso come un
-  **alert senza azioni**: dire che qualcosa nel pagamento non torna, e che se ne sta
-  occupando qualcuno. Un bottone accanto prometterebbe un rimedio che il frontend non
-  ha. `GET /tournaments/{id}/events` è infatti l'unica rotta `tournaments` autenticata
+**Decisioni di prodotto già prese lato backend**, da non reinventare: le piattaforme
+ammesse le sceglie il Creator (singola o cross), e la v1 fa **single elimination**.
+
+## FE-M3a — Lettura pubblica ✅
+
+- [x] **Elenco dei tornei** paginato → `GET /tournaments` —
+      `src/routes/tournaments/index.tsx`, pubblica. Righe con nome, gioco, piattaforme,
+      stato, prezzo e montepremi
+- [x] **Filtri `status` e `game` nell'indirizzo**, che è il punto della pagina:
+      `/tournaments?status=registration&game=valorant` è il link che si incolla in chat.
+      Sono i **soli** due che il contratto accetta — niente ricerca per nome, che
+      filtrerebbe la sola pagina corrente. Cambiare filtro riporta a pagina 1
+- [x] **Doppia normalizzazione dei filtri**, e serve davvero: **TanStack Router conserva
+      i parametri sconosciuti** nella search invece di sostituirla con ciò che
+      `validateSearch` restituisce, quindi `?status=pippo` arrivava fino alla query — e
+      il backend risponde **`400`**, verificato. Si normalizza anche al punto d'uso; i
+      valori ignoti restano nell'URL ma non superano il confine verso l'API
+- [x] **Etichette italiane per gli enum**: «Iscrizioni aperte», non `registration`;
+      «Il vincitore prende tutto», non `winner_takes_all`. Sono `Record` sull'unione,
+      quindi esaustivi per costruzione: un valore nuovo nel contratto rompe il typecheck
+      invece di comparire grezzo a schermo
+- [x] **`ticketPrice: 0` è «Gratuito»**, non «0 token»: il contratto dice che un torneo
+      gratuito non muove denaro (`ADR-007` D6)
+- [x] **Dettaglio del torneo** → `GET /tournaments/{id}` —
+      `src/routes/tournaments/$tournamentId.tsx`, pubblica, con `400` e `404` distinti e
+      nessun «Riprova» sul `404`. Iscritti con conteggio su `maxParticipants`
+- [x] **Il tabellone** — `src/features/tournaments/Bracket.tsx`, componente **puro**
+      (nessun fetch), con la logica di disposizione in `bracket-layout.ts`.
+      Mobile-first: colonne con scroll-snap che **partono dal round corrente** — il primo
+      con un match non `completed` — perché chi apre dal telefono vuole sapere dove
+      siamo, non ripercorrere la storia. Nomi dei turni derivati dalla **distanza dalla
+      fine** (l'ultimo è la finale, qualunque numero abbia). **Bye** al primo turno reso
+      come «riposo», non come un match con uno slot vuoto. Stati **non** affidati al solo
+      colore: il vincitore ha peso, bordo e la parola «vincitore» per i lettori di schermo
+- [x] Link «Guarda i tornei» dalla home, accanto ai clan
+- [x] `src/lib/pagination.ts`: `FIRST_PAGE`, `pageCount` e `normalizePage` escono da
+      `features/clans` ora che a paginare sono due domini. `features/clans/queries` li
+      ri-esporta, così le pagine dei clan non cambiano un import
+- [x] **26 test nuovi** (105 in totale, da 79)
+
+**Rinuncia dichiarata: niente linee di connessione fra le colonne del tabellone.**
+Disegnarle in SVG significa misurare le posizioni dopo il layout e ridisegnare a ogni
+scroll e ridimensionamento, per un'informazione che l'adiacenza e l'ordine già danno.
+Si riapre con l'identità visiva, non prima.
+
+## Dipendenza aperta verso il backend
+
+- [ ] **I partecipanti di un torneo pubblico meritano il nome nella risposta.**
+      `participants[].squadId` e i nodi del bracket (`squadA`, `squadB`, `winner`) portano
+      **solo id** — verificato sullo spec **e** su una risposta vera di `:3001`, dove
+      l'unico `name` è quello del torneo. E dal client non si rimedia: `GET /squads/{id}`
+      è autenticata, quindi su una pagina pubblica non c'è modo di risolverli. Oggi si
+      mostra `…aa1111` con l'id intero nel `title`. **Preferenza dichiarata**: il nome
+      denormalizzato dentro `participants[]` e nei nodi del bracket, nello stesso stile in
+      cui `Squad.members` ha ricevuto `username`. È il difetto più visibile di una pagina
+      nata per essere condivisa: un tabellone di codici esadecimali non si manda a nessuno
+
+## FE-M3b — Azioni _(non iniziata)_
+
+- [ ] Creazione di un torneo (Creator o Admin) → `POST /tournaments`, con `ticketPrice` e
+      `prizeScheme` decisi qui e immutabili dall'apertura delle iscrizioni
+- [ ] Apertura delle iscrizioni → `.../open-registration`; annullamento → `.../cancel`
+- [ ] **Iscrizione di una squad** → `.../register`, **solo il leader**, con il costo del
+      biglietto mostrato **prima** di confermare; ritiro → `.../withdraw`
+- [ ] Avvio → `.../start`: è il momento in cui il tabellone nasce
+- [ ] Inserimento e correzione del risultato → `.../matches/{matchRef}/result` e
+      `.../correct`; assegnazione arbitri → `.../assign-referee`. Finché `refereeIds` è
+      vuoto i risultati li mette il creatore, dal primo arbitro solo gli arbitri
+      (`ADR-006` D8): è un ruolo **derivabile dai fatti del dato**, come in FE-M2b
+- [ ] **Storico eventi** → `GET /tournaments/{id}/events`, l'unica rotta `tournaments`
+      autenticata. **`payout_anomaly`** è **riservato** (Creator, Referee, Admin) e si
+      risolve per via **amministrativa**: va reso come **alert senza azioni** — dire che
+      qualcosa nel pagamento non torna e che se ne sta occupando qualcuno. Un bottone
+      accanto prometterebbe un rimedio che il frontend non ha
+- [ ] Upload dello screenshot e vista Referee per le dispute: dipendono da **M5** del
+      backend. La proposta dell'AI si mostra **sempre** come proposta, mai come esito
+      (`PROJECT_CONTEXT.md` §5, confine 7)
+- [ ] Calendario e stato in tempo reale — `[?]` polling o push: **il backend non ha né
+      WebSocket né SSE**
 
 ---
 

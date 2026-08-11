@@ -4,9 +4,10 @@ import { Button } from '@/components/Button';
 import { FormAlert } from '@/components/FormAlert';
 import { Pagination } from '@/components/Pagination';
 import { useSessionState } from '@/features/auth/queries';
-import { FIRST_PAGE, pageCount, useClans } from '@/features/clans/queries';
+import { useClans } from '@/features/clans/queries';
 import type { Clan } from '@/features/clans/queries';
 import { formErrorMessage } from '@/lib/api/errors';
+import { FIRST_PAGE, normalizePage, pageCount } from '@/lib/pagination';
 
 /**
  * Elenco dei clan.
@@ -22,23 +23,6 @@ import { formErrorMessage } from '@/lib/api/errors';
 
 interface ClansSearch {
   page: number;
-}
-
-/**
- * La pagina sta nell'URL, non in uno stato locale: un elenco paginato è
- * linkabile, e `/clans?page=3` deve sopravvivere al ricaricamento.
- *
- * Qui si **normalizza**, non si valida soltanto. Il contratto risponde `400` a
- * `page` fuori intervallo invece di correggerlo in silenzio
- * (`API_CONVENTIONS.md` §2), quindi un URL scritto a mano — `?page=0`,
- * `?page=abc`, `?page=-3` — arriverebbe al backend così com'è e tornerebbe
- * come errore a schermo. Un indirizzo storpiato non è un errore dell'utente
- * da mostrare: è un valore da riportare al primo valore sensato.
- */
-function normalizePage(raw: unknown): number {
-  const value = Number(raw);
-  if (!Number.isFinite(value)) return FIRST_PAGE;
-  return Math.max(FIRST_PAGE, Math.floor(value));
 }
 
 export const Route = createFileRoute('/clans/')({
