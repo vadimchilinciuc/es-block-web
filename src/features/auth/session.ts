@@ -46,6 +46,30 @@ let sessionState: SessionState = 'unknown';
  */
 let refreshInFlight: Promise<string | null> | null = null;
 
+/**
+ * Chi ha dati derivati dalla sessione (la cache di TanStack Query) si registra
+ * qui e viene avvisato **a ogni** chiusura, volontaria o forzata.
+ *
+ * È un registro e non una chiamata diretta perché la direzione degli import
+ * resta quella di `ADR-003`: questo modulo non conosce TanStack Query, e non
+ * deve conoscerlo. Chi possiede il `QueryClient` si annuncia, non viceversa.
+ */
+const logoutListeners = new Set<() => void>();
+
+/** Registra un listener di logout. Restituisce la disiscrizione. */
+export function onLogout(listener: () => void): () => void {
+  logoutListeners.add(listener);
+  return () => {
+    logoutListeners.delete(listener);
+  };
+}
+
+function notifyLogout(): void {
+  for (const listener of logoutListeners) {
+    listener();
+  }
+}
+
 function readRefreshToken(): string | null {
   return localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
 }
@@ -77,18 +101,24 @@ export async function login(credentials: LoginCredentials): Promise<void> {
  * Chiude la sessione **in locale**. Fino a M4 del backend non è opponibile al
  * server: il refresh token resta tecnicamente valido fino a scadenza. È un
  * debito registrato in `ADR-003`, non aggirabile lato client.
+ *
+ * È il **punto unico** di chiusura: ci passa sia l'uscita volontaria sia quella
+ * decisa dal middleware, così i listener vengono avvisati in entrambi i casi.
  */
 export function logout(): void {
   accessToken = null;
   localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
   sessionState = 'unauthenticated';
+  notifyLogout();
 }
 
 async function performRefresh(): Promise<string | null> {
   const refreshToken = readRefreshToken();
   if (refreshToken === null) {
-    accessToken = null;
-    sessionState = 'unauthenticated';
+    // Niente da rinnovare: anche questa è una chiusura, e passa dal punto
+    // unico invece di ripeterne le tre righe (la rimozione dallo storage non
+    // ha nulla da rimuovere, ed è la sola differenza).
+    logout();
     return null;
   }
 

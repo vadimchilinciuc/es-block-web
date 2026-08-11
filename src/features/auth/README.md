@@ -80,12 +80,19 @@ resta quella del server: se le due divergono vince il `400`, che finisce sul cam
 - **Il login accetta solo l'email**, perché è ciò che il contratto chiede: non esiste un
   accesso per nome utente, e non lo si simula lato client.
 
+## Decisioni prese in FE-M1c
+
+- **Anche il logout _forzato_ svuota la cache** — chiusa la decisione che FE-M1b aveva
+  lasciato aperta. `session.ts` espone `onLogout(listener)`, un registro notificato da
+  `logout()`, che è il **punto unico** di chiusura: ci passano sia l'uscita volontaria sia
+  quella decisa dal middleware quando il refresh risponde `401`. A registrarsi è chi
+  possiede il `QueryClient` (`RootLayout` in `src/routes/__root.tsx`), non la sessione a
+  chiamarlo: la direzione degli import di `ADR-003` resta quella, e questo modulo continua
+  a non conoscere TanStack Query. Test in `src/test/forced-logout.test.tsx`.
+  `useLogout()` conserva il suo `queryClient.clear()`: è idempotente, e non fa dipendere
+  l'uscita volontaria dal fatto che un componente sia montato.
+
 ## Decisioni ancora aperte
 
-- **Il logout _forzato_ dal middleware** (`onSessionLost`, quando il refresh risponde
-  `401`) cancella i token ma **non** svuota la cache: lo svuotamento vive in un hook di
-  React, mentre `onSessionLost` è registrato da `session.ts` fuori dal render. Allinearli
-  richiederebbe di modificare lo store, che `ADR-003` congela: **non fatto di proposito**,
-  da decidere insieme.
 - propagazione del logout tra più tab (evento `storage`): `ADR-003` la classifica
   come nice-to-have, **non** requisito di FE-M1.

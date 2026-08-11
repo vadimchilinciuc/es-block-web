@@ -1,10 +1,10 @@
 # es-block-web — Milestone Tracker
 
-**Ultimo aggiornamento:** 11/08/2026 — FE-M1b: design token semantici, `FormField`, le tre
-pagine di auth e profilo, 30 test verdi. **Nulla committato**
-**Milestone attiva:** **FE-M1**. Auth e profilo sono chiusi contro il backend reale;
-restano aperte le voci di «App installabile» (tre verifiche a mano, più l'invito
-all'installazione, che è codice ancora da scrivere) e l'error boundary di rotta radice.
+**Ultimo aggiornamento:** 11/08/2026 — FE-M1c: svuotamento della cache anche sul logout
+**forzato**, error boundary di rotta radice, 32 test verdi. **Nulla committato**
+**Milestone attiva:** **FE-M1**. Il codice di FE-M1 è chiuso: restano aperte **solo le due
+verifiche a mano**, a carico di Sanji (installazione da Chrome, e DevTools sul criterio 1
+di `ADR-003`). L'invito all'installazione nella UI è uscito dalla milestone → Backlog.
 
 **Regola:** si lavora su una milestone alla volta, e ogni componente nuovo deve chiudere
 una voce esplicita della checklist. Dopo ogni blocco completato, questo file si aggiorna.
@@ -141,17 +141,19 @@ FE-M1b ha verificato ciò che è verificabile da riga di comando: su `npm run pr
 `docs/ENVIRONMENT_NOTES.md`). Il resto richiede un browser vero, o codice non ancora
 scritto.
 
-- [ ] Chrome propone l'installazione da `npm run preview` servito su `localhost`
-      — **verifica a mano**
-- [ ] L'app installata si apre in finestra propria, senza barra del browser
-      — **verifica a mano**
-- [ ] Icona e nome corretti su Android e su desktop — **verifica a mano**
-- [ ] Un invito all'installazione nella UI, mostrato una sola volta e chiudibile
-      (senza store, l'installazione non si scopre da sola — `ADR-001`)
-      — **non è una verifica: è codice non ancora scritto**, e non rientrava in FE-M1b
-- [ ] Verificato che un reload dopo un deploy non serva codice vecchio
-      — **verifica a mano**, e oggi l'aggiornamento del service worker non viene
-      comunicato all'utente (debito noto in `CLAUDE.md`)
+Restano **due verifiche a mano**, entrambe **a carico di Sanji**: non sono codice da
+scrivere, sono un browser da aprire.
+
+- [ ] **Installazione da Chrome** — `npm run preview` su `localhost`, poi il click su
+      «Installa». Nello stesso passaggio si guardano: che Chrome proponga l'installazione;
+      che l'app installata si apra in finestra propria, senza barra del browser; che icona
+      e nome siano corretti su desktop e su Android; che un reload dopo un nuovo build non
+      serva codice vecchio (oggi l'aggiornamento del service worker non viene comunicato
+      all'utente — debito noto in `CLAUDE.md`)
+- [ ] **DevTools sull'app installata** — criterio 1 di `ADR-003`: l'access token non
+      compare né in `localStorage` né in `sessionStorage`. È l'unico criterio dell'ADR che
+      i test non possono chiudere da soli, ed è segnato lì come «da fare a mano quando ci
+      sarà un login vero»
 
 ## Auth contro l'API vera
 
@@ -174,6 +176,14 @@ scritto.
       decisione presa in FE-M1b: i dati personali non sopravvivono alla sessione.
       `useLogout()` in `src/features/auth/mutations.ts`, test «uscendo dalla sessione la
       cache non sopravvive». Fino a M4 del BE **non è opponibile al server** (`ADR-003`)
+- [x] Lo svuotamento vale anche per il logout **forzato** — quello deciso dal middleware
+      quando il rinnovo risponde `401`, che non passa da nessun hook di React. FE-M1c:
+      `session.ts` espone `onLogout()`, un registro notificato da `logout()`, cioè dal
+      punto unico di chiusura; a registrarsi è chi possiede il `QueryClient`
+      (`RootLayout` in `src/routes/__root.tsx`). La direzione degli import di `ADR-003`
+      resta intatta: la sessione **non** conosce TanStack Query. Test «quando il rinnovo
+      risponde 401 la cache si svuota, non solo i token»
+      (`src/test/forced-logout.test.tsx`)
 - [x] **Refresh token** → `POST /api/public/v1/auth/refresh-token`, secondo `ADR-003`:
       refresh in `localStorage`, access solo in memoria, token opachi.
       Requisiti verificabili: refresh **single-flight** (due richieste che si
@@ -216,16 +226,19 @@ scritto.
 - [x] Errore di rete (backend spento) distinto da errore applicativo —
       `NETWORK_ERROR_MESSAGE` in `src/lib/api/errors.ts`, test «un errore di rete si
       distingue dal 401 e non svuota il form»
-- [~] Error boundary di rotta: c'è sul layout protetto (`errorComponent` in
-  `src/routes/_auth.tsx`, test «con la rete caduta non si finisce al login»).
-  **Manca** un error boundary sulla rotta radice: un'eccezione fuori dall'area
-  protetta produce ancora una pagina bianca
+- [x] Error boundary di rotta, su due livelli: sul layout protetto (`errorComponent` in
+      `src/routes/_auth.tsx`, test «con la rete caduta non si finisce al login») e sulla
+      **radice** (FE-M1c, `src/routes/__root.tsx`), che raccoglie le rotte pubbliche e
+      tutto ciò che sta fuori dal gate. Senza il secondo l'eccezione usciva dal
+      `RouterProvider` — TanStack monta un boundary solo dove c'è un `errorComponent` — e
+      React smontava l'albero: pagina bianca. Test «una rotta pubblica che lancia in
+      render mostra il boundary, non una pagina bianca» (`src/test/root-error.test.tsx`)
 
 ## Qualità
 
 - [x] `npm run typecheck` pulito
 - [x] `npm run lint` pulito
-- [x] `npm test` verde (**30 test**), con copertura di: login riuscito
+- [x] `npm test` verde (**32 test**), con copertura di: login riuscito
       (`src/test/login-flow.test.tsx`), `401` che non rivela quale campo è sbagliato
       (stesso file), errore di validazione mostrato sul campo giusto
       (`src/test/register-flow.test.tsx`, `src/test/profile-flow.test.tsx`), rinnovo
@@ -234,6 +247,26 @@ scritto.
 - [x] Le chiamate all'API nei test sono **mockate**: nessun test che dipende da un
       backend acceso — `fetch` è sostituito con `vi.stubGlobal`, e il client e lo store
       sotto test sono quelli veri
+
+---
+
+# Backlog — fuori da FE-M1, non ancora assegnato
+
+Voci vere, con una motivazione per cui **non** stanno in una milestone attiva. Non sono
+idee: sono cose che qualcuno ha già deciso di non fare adesso.
+
+- [ ] **Invito all'installazione nella UI**, mostrato una sola volta e chiudibile (senza
+      store, l'installazione non si scopre da sola — `ADR-001`). **Uscito da FE-M1 in
+      FE-M1c**: la definizione della milestone è «la PWA **si installa** e l'auth
+      funziona» — installabile, non «invita a installarsi». L'invito è UX aggiuntiva, e
+      tenerlo dentro terrebbe aperta una milestone il cui criterio è già soddisfatto.
+      Richiede di intercettare `beforeinstallprompt`, uno stato «già rifiutato» da
+      persistere, e un punto in cui mostrarlo senza coprire il contenuto: è un pezzo di
+      prodotto, non una rifinitura
+- [ ] Comunicare all'utente l'aggiornamento del service worker: oggi `autoUpdate`
+      aggiorna in silenzio al reload (debito noto in `CLAUDE.md`)
+- [ ] Propagazione del logout tra più tab (evento `storage`): `ADR-003` la classifica
+      come nice-to-have, **non** requisito di FE-M1
 
 ---
 

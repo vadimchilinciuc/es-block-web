@@ -188,6 +188,30 @@ generato dalla formattazione. Nessun impatto sul backend.
 - Nessuna verifica automatica che i tipi siano aggiornati (un controllo in CI che
   rigenera e confronta). Rientro: quando esisterà una CI.
 
+### Limite noto: i vincoli di validazione non attraversano il generatore
+
+`openapi-typescript` traduce i **tipi**, non i **vincoli**: `minLength`, `format` e
+`pattern` restano nello spec ma non hanno un corrispondente in TypeScript, e in
+`schema.d.ts` un `username` con `minLength: 3` è uno `string` come tutti gli altri.
+
+La conseguenza pratica è in `src/features/auth/validation.ts`: `USERNAME_MIN_LENGTH` e
+`PASSWORD_MIN_LENGTH` sono una **copia dichiarata** dei valori del backend
+(`src/schemas/auth/auth.schema.ts`), con la provenienza scritta nel file, non una
+regola decisa dal frontend. È l'unica eccezione al principio «nessun contratto scritto a
+mano», ed è ristretta a due numeri.
+
+Il rischio è il **drift silenzioso**: se il backend alza la lunghezza minima, qui non si
+rompe niente — il typecheck resta verde e il difetto emerge solo a runtime, come un `400`
+che la UI mostra sul campo. Non è una perdita di dati né una falla di sicurezza (la
+validazione che conta è quella del server), è un messaggio d'errore evitabile mostrato
+all'utente.
+
+**Mitigazione possibile, non fatta ora:** estrarre i vincoli dallo spec dentro
+`api:generate` e generarli come costanti (nello spec `minLength` c'è davvero). Due
+costanti non giustificano uno script di generazione in più da mantenere. **Rientro:**
+quando i form cresceranno — più campi con vincoli, o vincoli che cambiano nel backend
+più di una volta.
+
 ---
 
 ## Verifica
