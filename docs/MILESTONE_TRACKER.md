@@ -8,10 +8,14 @@ rotte e i tipi dei tornei, e `Squad` acquista `platform`. Poi **rigenerato una s
 volta dopo M4-A e M4-B** (ledger, punti e leghe): entrano quattro rotte — `/wallet`,
 `/leaderboard`, `/players/{userId}/progression`, `/admin/ledger/adjust` — e quattro tipi
 nominati. **Nessun codice le usa ancora**: sono tipi, non schermate.
+Infine, **una terza rigenerazione** lo stesso giorno — il «contratto di lettura
+pubblica»: clan pubblici, `GET /clans/{clanId}/squads`, `GET /players/{userId}`, e un
+**breaking atteso** su `Squad.members`/`pending`, che ha rotto il typecheck in cinque
+punti — esattamente come `ADR-002` vuole che un cambio di contratto si manifesti.
 **Milestone attiva: FE-M2 — Clan e Squad**, aperta l'11/08/2026 e divisa in **FE-M2a**
-(lettura, **chiusa**) e **FE-M2b** (scrittura, non iniziata). FE-M2a è consegnata sotto il
-gate e senza la sezione «squad del clan»: tre lacune del contratto, aperte verso il
-backend, sono elencate nella milestone.
+(lettura, **chiusa**) e **FE-M2b** (scrittura, non iniziata). **Le tre lacune del
+contratto aperte da FE-M2a sono chiuse tutte e tre**: il dettaglio clan elenca le sue
+squad, le persone hanno un nome, e le pagine clan sono fuori dal gate.
 L'invito all'installazione nella UI è uscito da FE-M1 → Backlog.
 
 **Regola:** si lavora su una milestone alla volta, e ogni componente nuovo deve chiudere
@@ -329,24 +333,28 @@ aperta si vede al giro dopo. Va detto nel disegno di FE-M2b, non scoperto dall'u
 
 ## Dipendenze aperte verso il backend
 
-Tre cose che il contratto **non** offre, trovate aprendo FE-M2a e girate al backend:
+Tre cose che il contratto non offriva, trovate aprendo FE-M2a e girate al backend.
+**Il backend le ha chiuse tutte e tre** con la rigenerazione del «contratto di lettura
+pubblica» dell'11/08/2026, che ha portato con sé un **breaking atteso** su `Squad`.
 
-- [ ] **Le squad di un clan non sono ottenibili.** `GET /clans/{clanId}/squads` non
-      esiste (il percorso ha solo la `POST`), `Clan` non le contiene, e l'unica lettura è
-      `GET /squads/{squadId}`, per id singolo — id che nessuna rotta fornisce. **È il
-      centro mancante della lettura di FE-M2**: il dettaglio clan è consegnato senza le
-      sue squad. Preferenza dichiarata: una `GET /clans/{clanId}/squads`, anche non
-      paginata
-- [ ] **Gli id di profilo non si risolvono in nomi.** `ownerId`, `leaderId`, `members[]`,
-      `pending[].playerId` sono id; `/profile` è il profilo di chi ha il token e non
-      esiste una lettura per id. Le pagine mostrano gli id — corretto, ma povero
-- [ ] **Visibilità di elenco e dettaglio clan: decisione di prodotto, non presa.** Tutta
-      l'API sta sotto la `security` globale; le uniche cinque rotte pubbliche sono le tre
-      di auth e le due GET dei tornei. Per il GTM a link condivisibili (`ADR-001`) la
-      preferenza FE è renderle pubbliche con `security: []`; il dettaglio squad resta
-      protetto, perché `members` e `pending` sono dati di persone. **Nel frattempo tutto
-      sta sotto il gate**, e il rientro costa poco: `_auth` è un layout pathless, quindi
-      spostare i file di rotta **non cambia gli URL**
+- [x] **Le squad di un clan sono ottenibili** — `GET /clans/{clanId}/squads`, pubblica e
+      paginata, con `SquadSummary` (`id`, `name`, `game`, `platform`, `membersCount`).
+      Chiuso meglio di come era stato chiesto: la preferenza dichiarata era «anche non
+      paginata», ed è arrivata paginata. La sezione «Squad» è nel dettaglio clan
+- [x] **Gli id di persona si risolvono in nomi** — `Squad.members` e `Squad.pending`
+      portano ora `{ userId, username? }`, e `GET /players/{userId}` (`PlayerCard`,
+      pubblica) dà nome, avatar, punti, lega e numero di trofei. **Chiuso nel
+      contratto**, non ancora del tutto a schermo: vedi la voce aperta qui sotto.
+      `Clan.ownerId` resta un id, perché `Clan` non è cambiato
+- [x] **Visibilità di elenco e dettaglio clan: decisa** — sono **pubblici**
+      (`security: []`), e le pagine sono uscite da `_auth/`. **Il dettaglio squad resta
+      protetto, per scelta**: `SquadSummary` dice quante persone, `Squad` dice quali, e
+      una vetrina non ha lo stesso regime di un elenco di persone. Gli URL non sono
+      cambiati, come previsto
+- [ ] **Pagina player card `/players/$userId`** — la rotta e il tipo ci sono, la pagina
+      no. Si decide **con FE-M2b o FE-M4**: è il primo posto dove punti e lega di
+      qualcun altro diventano visibili, quindi va disegnata insieme alle pagine della
+      progression, non prima
 - [ ] **`ApiErrorDetail` è più stretto del contratto**: qui `path` e `message` sono
       obbligatori, nello spec sono entrambi opzionali. Non ha ancora fatto danni perché
       un `path` assente semplicemente non combacia con nessun campo. **Da allineare in
@@ -356,9 +364,12 @@ Tre cose che il contratto **non** offre, trovate aprendo FE-M2a e girate al back
 
 ## FE-M2a — Lettura di clan e squad ✅
 
-Chiusa l'11/08/2026. Tutto sotto `_auth/` per necessità del contratto, non per scelta.
+Chiusa l'11/08/2026, e **riaperta lo stesso giorno** per recepire il contratto di lettura
+pubblica: le pagine clan sono uscite dal gate, il dettaglio clan ha la sua sezione
+«Squad», e `Squad.members`/`pending` hanno cambiato forma. Il dettaglio squad resta sotto
+`_auth/` — ora per scelta, non più per necessità.
 
-- [x] **Elenco dei clan** paginato → `GET /clans` — `src/routes/_auth/clans/index.tsx`.
+- [x] **Elenco dei clan** paginato → `GET /clans` — `src/routes/clans/index.tsx`.
       Nessuna casella di ricerca: il contratto accetta **solo** `page` e `limit`, e una
       ricerca che filtrasse la sola pagina corrente sarebbe una bugia
 - [x] **Paginazione nella URL**, non in uno stato locale: `/clans?page=3` è linkabile e
@@ -373,9 +384,19 @@ Chiusa l'11/08/2026. Tutto sotto `_auth/` per necessità del contratto, non per 
 - [x] `keepPreviousData` sul cambio pagina: la lista non lampeggia
 - [x] Stato vuoto **disegnato**, e distinto: «nessun clan ancora» non è «questa pagina non
       esiste»
-- [x] **Dettaglio clan** → `GET /clans/{clanId}` — `src/routes/_auth/clans/$clanId.tsx`.
+- [x] **Dettaglio clan** → `GET /clans/{clanId}` — `src/routes/clans/$clanId.tsx`.
       `400` e `404` restano distinti a schermo (il backend li separa di proposito), e su
       un `404` **non** si offre di riprovare: non cambia esito
+- [x] **Sezione «Squad» nel dettaglio clan** → `GET /clans/{clanId}/squads`: nome, badge
+      gioco e piattaforma, quante persone, link al dettaglio. Paginata, ma la
+      paginazione **compare solo se c'è più di una pagina** — un controllo interamente
+      disabilitato sotto tre righe è arredamento. La pagina della sezione sta in uno
+      **stato locale**, non nell'URL: è l'unico posto del progetto che si discosta dalla
+      regola dell'elenco clan, e la ragione è che lì l'indirizzo _è_ la lista, qui
+      identifica il clan. Un errore della sezione **non** si porta via il clan sopra
+- [x] **Le pagine clan sono uscite dal gate**, elenco e dettaglio: le rotte sono
+      pubbliche nel contratto. **Gli URL non sono cambiati** — verificato sul
+      `routeTree.gen.ts`: `fullPath` resta `/clans/` e `/clans/$clanId`
 - [x] **Dettaglio squad**, sola lettura → `GET /squads/{squadId}` —
       `src/routes/_auth/squads/$squadId.tsx`: nome, clan come link, gioco e **piattaforma**
       come badge sui token semantici, leader marcato **dentro** la formazione (`members`
@@ -394,15 +415,26 @@ Chiusa l'11/08/2026. Tutto sotto `_auth/` per necessità del contratto, non per 
       tutto ciò che non è una data leggibile, **mai un'eccezione** — il caso insidioso è
       `new Date('garbage')`, che non lancia ma produce un `Invalid Date`
 - [x] `src/features/clans/README.md` con intento, rotte usate e decisioni rimandate
-- [x] **20 test nuovi** (52 in totale, da 32): gate su entrambe le rotte nuove,
-      paginazione e suoi bordi, normalizzazione di `?page=0`, oltre-fine, stato vuoto,
-      `404` del dettaglio, sezioni pending separate, e i cinque casi di `cooldownUntil`
+- [x] **`username` con ripiego sull'id** — `displayName()` in `queries.ts`: il contratto
+      lo dà **opzionale**, e il backend lo omette invece di inventarlo quando non risolve
+      il profilo. Una stringa vuota conta come assente: renderebbe una riga senza testo,
+      cioè una persona invisibile in un elenco di persone. Il **leader** si marca
+      incrociando `leaderId` con gli `userId` di `members` — il nome vive lì, e il
+      contratto non lo duplica
+- [x] **25 test** (57 in totale, da 32): paginazione e suoi bordi, normalizzazione di
+      `?page=0`, oltre-fine, stato vuoto, `404` del dettaglio, sezioni pending separate,
+      i cinque casi di `cooldownUntil`, il ripiego sull'id di chi non ha `username`, la
+      sezione squad (righe, vuoto, errore isolato, paginazione che non compare), e il
+      **confine**: i clan si vedono senza sessione e **senza tentare un rinnovo**, il
+      dettaglio squad no
 - [x] Link «Sfoglia i clan» dalla home. `AppShell` **non** è stato toccato: la barra di
       navigazione è un pezzo di prodotto, non una riga da aggiungere di straforo
 
-**Non consegnato, e perché:** la sezione «squad del clan» nel dettaglio clan — il
-contratto non la permette (vedi dipendenze aperte). I nomi al posto degli id, per lo
-stesso motivo. Le pagine fuori dal gate, in attesa della decisione sulla visibilità.
+**Non consegnato, e perché:** la pagina player card `/players/$userId` — la rotta e il
+tipo ci sono, ma è il primo posto dove punti e lega di qualcun altro diventano visibili,
+e si disegna con le pagine della progression (FE-M2b o FE-M4). `Clan.ownerId` resta un id
+a schermo: `Clan` non è cambiato, e nel dettaglio clan non c'è uno `username` da mostrare
+al suo posto.
 
 ## FE-M2b — Scrittura _(non iniziata)_
 
@@ -456,6 +488,12 @@ bracket e la macchina a stati del torneo sono esplicitamente segnati come mancan
   match, `assign-referee`, `cancel`, `events`) e i tipi `Tournament`, `Bracket`,
   `TournamentPage`, `TournamentEvent`, `TournamentEventPage`. Da qui in poi c'è da
   tipizzare: nessun codice li usa ancora
+- [?] **`payout_anomaly`**, evento di torneo entrato con la rigenerazione di M4 e
+  **documentato l'11/08**: è **riservato** — lo vedono Creator, Referee e Admin, non il
+  pubblico — e si risolve per via **amministrativa**, non da questa UI. Va reso come un
+  **alert senza azioni**: dire che qualcosa nel pagamento non torna, e che se ne sta
+  occupando qualcuno. Un bottone accanto prometterebbe un rimedio che il frontend non
+  ha. `GET /tournaments/{id}/events` è infatti l'unica rotta `tournaments` autenticata
 
 ---
 

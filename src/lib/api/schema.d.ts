@@ -343,7 +343,9 @@ export interface paths {
         };
         /**
          * Elenco paginato dei clan
-         * @description Paginazione secondo API_CONVENTIONS.md §2: `page` ≥ 1, `limit` fra 1 e 100. Valori fuori intervallo sono un 400, non un valore corretto in silenzio.
+         * @description Rotta **pubblica**: i clan sono vetrina, come i tornei. Serve un token per crearli o modificarli, non per guardarli.
+         *
+         *     Paginazione secondo API_CONVENTIONS.md §2: `page` ≥ 1, `limit` fra 1 e 100. Valori fuori intervallo sono un 400, non un valore corretto in silenzio.
          */
         get: {
             parameters: {
@@ -368,15 +370,6 @@ export interface paths {
                 };
                 /** @description Default Response */
                 400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                401: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -478,7 +471,9 @@ export interface paths {
         };
         /**
          * Dettaglio di un clan
-         * @description Un `clanId` che non è un ObjectId è un **400**, non un 404: l’id è scritto male, non è una risorsa che manca. Il client deve poter distinguere i due casi.
+         * @description Rotta **pubblica**, come `GET /clans`: le scritture restano autenticate.
+         *
+         *     Un `clanId` che non è un ObjectId è un **400**, non un 404: l’id è scritto male, non è una risorsa che manca. Il client deve poter distinguere i due casi.
          */
         get: {
             parameters: {
@@ -503,15 +498,6 @@ export interface paths {
                 };
                 /** @description Default Response */
                 400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErrorResponse"];
-                    };
-                };
-                /** @description Default Response */
-                401: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -713,7 +699,65 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Elenco paginato delle squad attive di un clan
+         * @description Rotta **pubblica**. Solo le squad **attive**, e nessuna informazione sulle persone che ci sono dentro: `SquadSummary` non ha `members`, `pending` né `leaderId`. Per quello serve `GET /squads/:squadId`, che è autenticata.
+         *
+         *     Paginazione secondo API_CONVENTIONS.md §2: `page` ≥ 1, `limit` fra 1 e 100.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description Identificativo del clan */
+                    clanId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SquadSummaryPage"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         put?: never;
         /**
          * Crea una squad nel clan (solo il proprietario del clan)
@@ -851,6 +895,79 @@ export interface paths {
                 };
                 /** @description Default Response */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/v1/players/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Card pubblica di un giocatore: punti, lega, trofei
+         * @description Rotta **pubblica**. Sottoinsieme leggero del profilo, pensato per liste e hover: **mai** `email`, **mai** `wallet`, **mai** `roles`.
+         *
+         *     È distinta da `GET /players/:userId/progression`: questa è la card, senza storico; per la carriera completa (trofei, eventi recenti) serve la rotta `/progression`.
+         *
+         *     Un profilo che non ha mai giocato risponde **200** con zero punti e lega `bronze`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Identificativo del profilo */
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlayerCard"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1163,6 +1280,8 @@ export interface paths {
         /**
          * Dettaglio di una squad
          * @description Uno `squadId` che non è un ObjectId è un **400**, non un 404: l’id è scritto male, non è una risorsa che manca.
+         *
+         *     `members` e `pending` non sono più elenchi di id nudi: ogni voce è `{userId, username?}` (le voci di `pending` hanno anche `type` e `at`). `username` è **opzionale**: se il profilo non è risolvibile resta assente, senza un valore inventato al suo posto.
          */
         get: {
             parameters: {
@@ -3215,12 +3334,17 @@ export interface components {
              */
             platform: "PC" | "Xbox" | "PlayStation";
             name: string;
+            /** @description Il leader è sempre anche un membro (ADR-005 D1): non ha una voce sua in `members` con dati diversi, quindi il suo `username` si legge lì, cercando l’elemento con questo `userId`. Niente `leaderUsername` qui: sarebbe la stessa informazione scritta due volte. */
             leaderId: string;
             /** @description Vista denormalizzata della formazione corrente (ADR-005 D1). Include sempre il leader. */
-            members: string[];
+            members: {
+                userId: string;
+                username?: string;
+            }[];
             /** @description Inviti e richieste in attesa di risposta. */
             pending: {
-                playerId: string;
+                userId: string;
+                username?: string;
                 /** @enum {string} */
                 type: "invite" | "request";
                 /** Format: date-time */
@@ -3232,6 +3356,24 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** SquadSummary */
+        SquadSummary: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            game: "valorant" | "lol" | "cs2" | "warzone" | "fifa" | "rocket-league";
+            /** @enum {string} */
+            platform: "PC" | "Xbox" | "PlayStation";
+            membersCount: number;
+        };
+        /** SquadSummaryPage */
+        SquadSummaryPage: {
+            data: components["schemas"]["SquadSummary"][];
+            page: number;
+            limit: number;
+            /** @description Totale degli elementi che soddisfano il filtro, non della pagina. */
+            total: number;
         };
         /** MembershipEvent */
         MembershipEvent: {
@@ -3322,7 +3464,10 @@ export interface components {
         TournamentEvent: {
             id: string;
             tournamentId: string;
-            /** @enum {string} */
+            /**
+             * @description `payout_anomaly`: rilevata su una discrepanza del montepremi, visibile solo in questo storico riservato e risolta esclusivamente da un Admin via `POST /admin/ledger/adjust` (ADR-006 E2, ADR-007 D3) — mai in automatico.
+             * @enum {string}
+             */
             type: "created" | "registration_opened" | "squad_registered" | "squad_withdrawn" | "referee_assigned" | "started" | "match_result_recorded" | "match_result_corrected" | "completed" | "payout_anomaly" | "cancelled";
             /** Format: date-time */
             at: string;
@@ -3396,6 +3541,18 @@ export interface components {
                 /** Format: date-time */
                 at: string;
             }[];
+        };
+        /** PlayerCard */
+        PlayerCard: {
+            userId: string;
+            username: string;
+            /** @description Opzionale, come su `UserProfile`. */
+            avatar?: string;
+            points: number;
+            /** @enum {string} */
+            league: "bronze" | "silver" | "gold";
+            /** @description Numero di primi posti, non l’elenco: per il dettaglio serve `Progression.trophies`. */
+            trophies: number;
         };
         /** LeaderboardPage */
         LeaderboardPage: {

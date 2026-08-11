@@ -10,11 +10,13 @@ import { formErrorMessage } from '@/lib/api/errors';
 /**
  * Elenco dei clan.
  *
- * **Protetta per collocazione** (sta sotto `_auth/`), non per scelta di
- * prodotto: `GET /clans` richiede un token — l'intera API sta sotto la
- * `security` globale, e le uniche rotte pubbliche sono le tre di auth e le due
- * GET dei tornei. Se il backend la renderà pubblica, questo file si sposta in
- * `src/routes/clans/` e l'URL non cambia: `_auth` è un layout pathless.
+ * **Pubblica**: `GET /clans` ha `security: []` nel contratto — i clan sono
+ * vetrina, come i tornei, e servono per il go-to-market a link condivisibili
+ * (`ADR-001`). Il file è uscito da `_auth/` quando il backend l'ha aperta, e
+ * **l'URL non è cambiato**: `_auth` è un layout pathless, non un segmento.
+ *
+ * Il dettaglio di una **squad** resta invece protetto, ed è una scelta, non una
+ * dimenticanza: lì ci sono `members` e `pending`, cioè persone.
  */
 
 interface ClansSearch {
@@ -38,7 +40,7 @@ function normalizePage(raw: unknown): number {
   return Math.max(FIRST_PAGE, Math.floor(value));
 }
 
-export const Route = createFileRoute('/_auth/clans/')({
+export const Route = createFileRoute('/clans/')({
   validateSearch: (search: Record<string, unknown>): ClansSearch => ({
     page: normalizePage(search['page'])
   }),

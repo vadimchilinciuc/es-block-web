@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { FormAlert } from '@/components/FormAlert';
-import { useSquad } from '@/features/clans/queries';
+import { displayName, useSquad } from '@/features/clans/queries';
 import type { Squad, SquadPending } from '@/features/clans/queries';
 import { ApiError, formErrorMessage } from '@/lib/api/errors';
 
@@ -95,15 +95,17 @@ function SquadDetail({ squad }: { squad: Squad }) {
 
       <Section title="Formazione">
         {/* `members` include sempre il leader (`ADR-005` D1): non si aggiunge
-            a mano, si marca quello che c'è già. */}
+            a mano, si marca quello che c'è già — incrociando `leaderId` con gli
+            `userId`. Il nome del leader vive qui dentro: il contratto non lo
+            duplica accanto all'id, e ha ragione. */}
         <ul className="flex flex-col gap-2">
-          {squad.members.map((memberId) => (
+          {squad.members.map((member) => (
             <li
-              key={memberId}
+              key={member.userId}
               className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-border bg-surface px-3 py-2 text-sm"
             >
-              <span>{memberId}</span>
-              {memberId === squad.leaderId && (
+              <span>{displayName(member)}</span>
+              {member.userId === squad.leaderId && (
                 <Badge tone="brand">Leader</Badge>
               )}
             </li>
@@ -148,12 +150,12 @@ function PendingList({
     <ul className="flex flex-col gap-2">
       {entries.map((entry) => (
         <li
-          key={`${entry.type}-${entry.playerId}`}
+          key={`${entry.type}-${entry.userId}`}
           className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm"
         >
-          {/* Anche qui è un id: il contratto non offre una lettura di profilo
-              per id, quindi non c'è un nome da mostrare al suo posto. */}
-          <span>{entry.playerId}</span>
+          {/* Stesso ripiego della formazione: `username` può mancare, e allora
+              si mostra l'`userId` invece di una riga vuota. */}
+          <span>{displayName(entry)}</span>
           <span className="text-muted">{formatDate(entry.at)}</span>
         </li>
       ))}

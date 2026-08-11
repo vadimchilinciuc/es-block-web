@@ -10,21 +10,46 @@ import type { components } from '@/lib/api/schema';
  * richiesta, risposta, uscita — arrivano con FE-M2b e vivono qui accanto, così
  * condividono il namespace delle chiavi che serve per invalidare.
  *
- * **Solo lettura, e solo ciò che il contratto offre.** In particolare non c'è
- * modo di elencare le squad di un clan: `GET /clans/{clanId}/squads` non
- * esiste, e `Clan` non le contiene. Vedi il README di questa cartella.
+ * **Solo lettura, e solo ciò che il contratto offre.** Le squad di un clan si
+ * elencano da `GET /clans/{clanId}/squads`, che dà `SquadSummary`: nome, gioco,
+ * piattaforma e **quante** persone, mai chi. Per la formazione serve
+ * `GET /squads/{squadId}`, che è autenticata. Vedi il README di questa cartella.
  */
 
 const CLANS_PATH = '/api/public/v1/clans';
 const CLAN_DETAIL_PATH = '/api/public/v1/clans/{clanId}';
+const CLAN_SQUADS_PATH = '/api/public/v1/clans/{clanId}/squads';
 const SQUAD_DETAIL_PATH = '/api/public/v1/squads/{squadId}';
 
 export type Clan = components['schemas']['Clan'];
 export type ClanPage = components['schemas']['ClanPage'];
 export type Squad = components['schemas']['Squad'];
+export type SquadSummary = components['schemas']['SquadSummary'];
 
 /** Un elemento di `Squad.pending`: un invito o una richiesta in attesa. */
 export type SquadPending = Squad['pending'][number];
+
+/** Un elemento di `Squad.members`: `{ userId, username? }`. */
+export type SquadMember = Squad['members'][number];
+
+/**
+ * Come si chiama una persona a schermo.
+ *
+ * `username` è **opzionale** nel contratto: il backend lo omette quando non
+ * riesce a risolvere il profilo, invece di inventare un valore al suo posto. Il
+ * ripiego è l'`userId`, che c'è sempre — meno leggibile di un nome, ma è pur
+ * sempre l'identità di qualcuno, e permette di riconoscerlo fra le righe.
+ *
+ * Una stringa vuota o di soli spazi conta come assente: renderebbe una riga
+ * senza testo, cioè una persona invisibile in un elenco di persone.
+ */
+export function displayName(person: {
+  userId: string;
+  username?: string;
+}): string {
+  const name = person.username?.trim();
+  return name === undefined || name === '' ? person.userId : name;
+}
 
 /**
  * Quanti clan per pagina. Il contratto accetta `limit` fra 1 e 100 e risponde
@@ -32,6 +57,13 @@ export type SquadPending = Squad['pending'][number];
  * una volta, non si sparge nelle pagine.
  */
 export const CLANS_PAGE_SIZE = 20;
+
+/**
+ * Quante squad per pagina nel dettaglio di un clan. Più basso dell'elenco dei
+ * clan di proposito: è una **sezione** dentro una pagina, non la pagina intera,
+ * e venti righe la allungherebbero fino a nascondere tutto il resto.
+ */
+export const CLAN_SQUADS_PAGE_SIZE = 10;
 
 /** La prima pagina secondo il contratto: `page` è 1-based, non 0-based. */
 export const FIRST_PAGE = 1;
@@ -52,7 +84,9 @@ export const clanKeys = {
   lists: ['clans', 'list'] as const,
   list: (page: number, limit: number) =>
     ['clans', 'list', { page, limit }] as const,
-  detail: (clanId: string) => ['clans', 'detail', clanId] as const
+  detail: (clanId: string) => ['clans', 'detail', clanId] as const,
+  squads: (clanId: string, page: number, limit: number) =>
+    ['clans', 'detail', clanId, 'squads', { page, limit }] as const
 };
 
 export const squadKeys = {
@@ -86,6 +120,32 @@ export function useClan(clanId: string) {
     queryKey: clanKeys.detail(clanId),
     queryFn: () =>
       unwrap(api.GET(CLAN_DETAIL_PATH, { params: { path: { clanId } } }))
+  });
+}
+
+/**
+ * Le squad **attive** di un clan, paginate. Pubblica come il clan che le
+ * contiene, e volutamente povera: `SquadSummary` non porta `members`, `pending`
+ * né `leaderId` — una vetrina dice quante persone, non quali.
+ *
+ * `keepPreviousData` per lo stesso motivo dell'elenco dei clan: la sezione sta
+ * in fondo a una pagina di dettaglio, e senza, ogni cambio di pagina la
+ * svuoterebbe facendo saltare in alto tutto ciò che le sta sopra.
+ */
+export function useClanSquads(
+  clanId: string,
+  page: number,
+  limit: number = CLAN_SQUADS_PAGE_SIZE
+) {
+  return useQuery({
+    queryKey: clanKeys.squads(clanId, page, limit),
+    queryFn: () =>
+      unwrap(
+        api.GET(CLAN_SQUADS_PATH, {
+          params: { path: { clanId }, query: { page, limit } }
+        })
+      ),
+    placeholderData: keepPreviousData
   });
 }
 

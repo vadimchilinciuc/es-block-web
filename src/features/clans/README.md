@@ -8,32 +8,59 @@ che la contiene: dividerli in due feature spaccherebbe un dominio per simmetria.
 
 `queries.ts` — sola lettura, FE-M2a:
 
-| Hook / funzione           | Rotta                   | Note                                                                   |
-| ------------------------- | ----------------------- | ---------------------------------------------------------------------- |
-| `useClans(page, limit)`   | `GET /clans`            | `page` e `limit` sono gli **unici** parametri che il contratto accetta |
-| `useClan(clanId)`         | `GET /clans/{clanId}`   | `400` id malformato, `404` inesistente: distinti di proposito          |
-| `useSquad(squadId)`       | `GET /squads/{squadId}` | l'unica lettura di una squad                                           |
-| `pageCount(total, limit)` | —                       | mai `0`: una lista vuota è «pagina 1 di 1»                             |
+| Hook / funzione                  | Rotta                        | Note                                                                   |
+| -------------------------------- | ---------------------------- | ---------------------------------------------------------------------- |
+| `useClans(page, limit)`          | `GET /clans`                 | **pubblica**; `page` e `limit` sono gli **unici** parametri accettati  |
+| `useClan(clanId)`                | `GET /clans/{clanId}`        | **pubblica**; `400` id malformato, `404` inesistente: distinti apposta |
+| `useClanSquads(clanId, page, …)` | `GET /clans/{clanId}/squads` | **pubblica** e paginata; dà `SquadSummary`, mai persone                |
+| `useSquad(squadId)`              | `GET /squads/{squadId}`      | **autenticata**: qui ci sono `members` e `pending`                     |
+| `displayName(persona)`           | —                            | `username` se c'è, altrimenti l'`userId`: mai una riga vuota           |
+| `pageCount(total, limit)`        | —                            | mai `0`: una lista vuota è «pagina 1 di 1»                             |
 
 Le chiavi di cache (`clanKeys`, `squadKeys`) sono scritte per esteso qui, non generate:
 è la ragione per cui `ADR-002` sceglie `openapi-fetch` invece di un generatore di hook.
 Sono gerarchiche — `['clans']` invalida il dominio, `['clans', 'list']` gli elenchi,
 `['clans', 'detail', id]` un clan — perché FE-M2b dovrà invalidare dopo ogni scrittura.
+Le squad di un clan stanno **sotto** la chiave di quel clan
+(`['clans', 'detail', id, 'squads', …]`): invalidare il clan invalida anche le sue squad,
+che è quasi sempre ciò che si vuole dopo una scrittura.
+
+## Il breaking dell'11/08, recepito
+
+`Squad.members` e `Squad.pending` non sono più elenchi di id nudi: ogni voce è
+`{ userId, username? }`, e in `pending` anche `type` e `at`. Il vecchio `playerId` non
+esiste più. La rigenerazione ha rotto il typecheck in cinque punti della pagina squad —
+è il modo in cui `ADR-002` vuole che un cambio di contratto si manifesti — e ciascuno è
+stato chiuso adattando la pagina, non il tipo.
+
+Due conseguenze che restano vere:
+
+- **`username` è opzionale.** Il backend lo omette quando non risolve il profilo, invece
+  di inventare un valore: si passa sempre da `displayName()`, mai da `entry.username`
+  diretto.
+- **`leaderId` è rimasto una stringa.** Il nome del leader vive dentro `members`: lo si
+  marca incrociando gli `userId`, e il contratto non duplica un `leaderUsername` —
+  sarebbe la stessa informazione scritta due volte, con due occasioni di divergere.
 
 ## Cosa il contratto **non** offre (aperto verso il backend)
 
-1. **Le squad di un clan non sono ottenibili.** `GET /clans/{clanId}/squads` non
-   esiste (il percorso ha solo la `POST`), `Clan` non le contiene, e l'unica lettura
-   è per id singolo — che nessuna rotta fornisce. Per questo il dettaglio clan **non**
-   elenca le sue squad, e non c'è un riquadro che se ne scusa: una funzionalità
-   assente non è uno stato vuoto.
-2. **Gli id di profilo non si risolvono in nomi.** `ownerId`, `leaderId`, `members[]`
-   e `pending[].playerId` sono id; `/profile` è il profilo di chi ha il token e non
-   esiste una lettura per id. Le pagine mostrano gli id, che è ciò che si ha.
-3. **Le rotte sono autenticate.** L'intera API sta sotto la `security` globale: le
-   uniche pubbliche sono le tre di auth e le due GET dei tornei. Se elenco e dettaglio
-   clan diventeranno pubblici, i file di rotta si spostano da `src/routes/_auth/clans/`
-   a `src/routes/clans/` e **gli URL non cambiano** — `_auth` è un layout pathless.
+1. **Gli id di profilo non si risolvono ancora tutti in nomi.** `members[]` e
+   `pending[]` ora portano lo `username`, ma `Clan.ownerId` no: resta un id a schermo
+   nel dettaglio clan. `GET /players/{userId}` (`PlayerCard`) esiste ed è pubblica —
+   la pagina che la usa è però ancora da costruire, e si decide con FE-M2b o FE-M4.
+2. **`ApiErrorDetail` è più stretto del contratto**: qui `path` e `message` sono
+   obbligatori, nello spec sono entrambi opzionali. Da allineare in FE-M2b, insieme
+   agli errori di dominio.
+
+## Dove vivono le pagine, e perché
+
+Elenco e dettaglio clan stanno in `src/routes/clans/`, **fuori** dal gate: le rotte sono
+pubbliche nel contratto e i clan sono vetrina, come i tornei (`ADR-001`, link
+condivisibili). Il dettaglio squad resta in `src/routes/_auth/squads/`, e non è
+un'incoerenza: `SquadSummary` dice **quante** persone ci sono in una squad, `Squad` dice
+**quali** — una vetrina e un elenco di persone non hanno lo stesso regime.
+
+Lo spostamento **non ha cambiato gli URL**: `_auth` è un layout pathless.
 
 ## Deciso altrove, da non reinventare qui
 

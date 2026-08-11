@@ -22,15 +22,23 @@ const SQUAD = {
   platform: 'PC',
   name: 'Alpha Five',
   leaderId: 'player-leader',
-  members: ['player-leader', 'player-2'],
+  // Forma nuova del contratto: `{ userId, username? }`, non più id nudi. Il
+  // secondo membro e la seconda voce di `pending` sono **senza** `username`:
+  // il caso in cui il backend non ha risolto il profilo è nel mock di base,
+  // non in un test speciale che si potrebbe dimenticare di scrivere.
+  members: [
+    { userId: 'player-leader', username: 'Zoro' },
+    { userId: 'player-2' }
+  ],
   pending: [
     {
-      playerId: 'player-invitato',
+      userId: 'player-invitato',
+      username: 'Nami',
       type: 'invite',
       at: '2026-08-02T09:00:00.000Z'
     },
     {
-      playerId: 'player-richiedente',
+      userId: 'player-richiedente',
       type: 'request',
       at: '2026-08-03T09:00:00.000Z'
     }
@@ -91,7 +99,7 @@ describe('dettaglio squad', () => {
     ).toBeInTheDocument();
 
     const inviti = sectionFor('Inviti');
-    expect(within(inviti).getByText('player-invitato')).toBeInTheDocument();
+    expect(within(inviti).getByText('Nami')).toBeInTheDocument();
     expect(
       within(inviti).queryByText('player-richiedente')
     ).not.toBeInTheDocument();
@@ -100,9 +108,7 @@ describe('dettaglio squad', () => {
     expect(
       within(richieste).getByText('player-richiedente')
     ).toBeInTheDocument();
-    expect(
-      within(richieste).queryByText('player-invitato')
-    ).not.toBeInTheDocument();
+    expect(within(richieste).queryByText('Nami')).not.toBeInTheDocument();
   });
 
   test('gioco e piattaforma si vedono, e il clan è un link', async () => {
@@ -132,12 +138,38 @@ describe('dettaglio squad', () => {
     // Act
     await mountApp('/squads/squad-1', { refreshToken: OPAQUE_REFRESH });
 
-    // Assert — `members` include già il leader (`ADR-005` D1)
+    // Assert — `members` include già il leader (`ADR-005` D1), e il suo nome si
+    // legge lì: `leaderId` è un id, e va incrociato con gli `userId`
     await screen.findByRole('heading', { name: 'Alpha Five' });
     const sezione = sectionFor('Formazione');
-    expect(within(sezione).getByText('player-leader')).toBeInTheDocument();
+    expect(within(sezione).getByText('Zoro')).toBeInTheDocument();
     expect(within(sezione).getByText('player-2')).toBeInTheDocument();
     expect(within(sezione).getByText('Leader')).toBeInTheDocument();
+  });
+
+  test('chi non ha username si riconosce dall’id, non da una riga vuota', async () => {
+    // Arrange — `username` è opzionale nel contratto: il backend lo omette
+    // quando non risolve il profilo, e una riga senza testo sarebbe una
+    // persona invisibile in un elenco di persone
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, { accessToken: OPAQUE_ACCESS }))
+      .mockResolvedValueOnce(jsonResponse(200, SQUAD));
+
+    // Act
+    await mountApp('/squads/squad-1', { refreshToken: OPAQUE_REFRESH });
+    await screen.findByRole('heading', { name: 'Alpha Five' });
+
+    // Assert — il membro senza nome mostra l'id, in formazione e fra i pending
+    expect(
+      within(sectionFor('Formazione')).getByText('player-2')
+    ).toBeInTheDocument();
+    expect(
+      within(sectionFor('Richieste')).getByText('player-richiedente')
+    ).toBeInTheDocument();
+
+    // …e chi il nome ce l'ha non mostra il proprio id al suo posto
+    expect(screen.queryByText('player-leader')).not.toBeInTheDocument();
+    expect(screen.queryByText('player-invitato')).not.toBeInTheDocument();
   });
 
   test('nessun bottone di azione: le scritture sono FE-M2b', async () => {
