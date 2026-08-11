@@ -4,6 +4,113 @@
  */
 
 export interface paths {
+    "/api/public/v1/admin/ledger/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rettifica amministrativa del saldo di un utente (solo Admin)
+         * @description Crea o distrugge token, con `mint` come controparte: è la sola operazione che muove denaro senza una causa di dominio.
+         *
+         *     `reason` è **obbligatoria**: un movimento deciso da una persona senza motivazione scritta è esattamente ciò che un ledger serve a rendere impossibile. Resta scritta nella transazione, insieme a chi l’ha emessa.
+         *
+         *     Una rettifica negativa che porterebbe il saldo sotto zero è un **409**.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Profilo da rettificare */
+                        userId: string;
+                        /** @description Intero diverso da zero: positivo accredita, negativo addebita. */
+                        amount: number;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerTransaction"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/v1/auth/register": {
         parameters: {
             query?: never;
@@ -702,6 +809,141 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/v1/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Classifica per punti totali
+         * @description Rotta **pubblica** e paginata. I punti sono **globali** in v1, non per gioco: il dato è già registrato per gioco su ogni evento, quindi la classifica per gioco resterà una `$match` in più — non una migrazione (ADR-008, Alternativa C).
+         *
+         *     A parità di punti l’ordine è **stabile**, altrimenti due pagine consecutive potrebbero mostrare o saltare la stessa riga.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LeaderboardPage"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/v1/players/{userId}/progression": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Carriera di un giocatore: punti, lega e trofei
+         * @description Rotta **pubblica**: la carriera è il palmarès. Un torneo è un evento pubblico, e chi lo ha vinto è pubblico di conseguenza.
+         *
+         *     Il **portafoglio non c’entra e non compare**: quanto hai vinto è pubblico, quanto **hai** non lo è (ADR-008 D8).
+         *
+         *     Un profilo che non ha mai giocato risponde **200** con zero punti e lega `bronze`: l’assenza di risultati non è una risorsa che manca.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Identificativo del profilo */
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Progression"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1738,7 +1980,7 @@ export interface paths {
         put?: never;
         /**
          * Crea un torneo (Creator o Admin). Nasce in `draft`.
-         * @description Il torneo nasce **chiuso**: le iscrizioni si aprono con una chiamata esplicita a `open-registration`. `maxParticipants` non deve essere una potenza di due — i bye del primo turno coprono qualunque numero (ADR-006 D7).
+         * @description Il torneo nasce **chiuso**: le iscrizioni si aprono con una chiamata esplicita a `open-registration`. `ticketPrice` e `prizeScheme` si decidono qui e non cambiano più dall’apertura delle iscrizioni: chi si iscrive paga un prezzo noto e concorre a un montepremi con regole note (ADR-007 D6). `maxParticipants` non deve essere una potenza di due — i bye del primo turno coprono qualunque numero (ADR-006 D7).
          */
         post: {
             parameters: {
@@ -1756,6 +1998,17 @@ export interface paths {
                         /** @description Un solo valore = torneo mono-piattaforma; più valori = cross-platform. */
                         allowedPlatforms: ("PC" | "Xbox" | "PlayStation")[];
                         maxParticipants: number;
+                        /**
+                         * @description Prezzo del biglietto in token. **`0` = gratuito** (ADR-007 D6): un torneo gratuito non muove denaro. Il montepremi è la somma dei biglietti, meno la fee di piattaforma.
+                         * @default 0
+                         */
+                        ticketPrice?: number;
+                        /**
+                         * @description `split_70_30` divide il netto fra vincitore (70%) e finalista sconfitto (30%); gli arrotondamenti vanno alla piattaforma.
+                         * @default winner_takes_all
+                         * @enum {string}
+                         */
+                        prizeScheme?: "winner_takes_all" | "split_70_30";
                     };
                 };
             };
@@ -2792,6 +3045,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/v1/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Saldo e movimenti del proprio portafoglio
+         * @description Il saldo è la **somma dei movimenti**, non un campo memorizzato (ADR-007 D1): non esiste un saldo da tenere aggiornato, quindi non esiste un saldo che possa essere sbagliato.
+         *
+         *     Di ogni transazione esce **solo l’effetto sul proprio conto**: `amount` positivo accredita, negativo addebita. La controparte non compare — né i conti di altri utenti, né `treasury`, né `mint`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Wallet"];
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2814,6 +3138,8 @@ export interface components {
                  * @description Solo sul 409 di cooldown: quando il rientro sarà possibile.
                  */
                 cooldownUntil?: string;
+                /** @description Solo sul 409 `insufficient-funds`: il saldo attuale del richiedente (ADR-007). Come `cooldownUntil`, è il dato che rende il rifiuto azionabile invece che solo leggibile. */
+                balance?: number;
             }[];
         };
         /** UserProfile */
@@ -2835,6 +3161,13 @@ export interface components {
                 twitter?: string;
                 youtube?: string;
             };
+            /** @description Punti di progressione (ADR-008). **Opzionale**: presente su `GET /profile`, assente dove il profilo si restituisce senza calcolarlo (registrazione, aggiornamento). E una proiezione, non un campo del profilo. */
+            points?: number;
+            /**
+             * @description Lega corrente, funzione dei punti. Opzionale come `points`.
+             * @enum {string}
+             */
+            league?: "bronze" | "silver" | "gold";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -2954,6 +3287,15 @@ export interface components {
             status: "draft" | "registration" | "in_progress" | "completed" | "cancelled";
             /** @description Non deve essere una potenza di due: i bye coprono qualunque numero. */
             maxParticipants: number;
+            /** @description Prezzo del biglietto in token. **`0` significa gratuito**: un torneo gratuito non muove denaro (ADR-007 D6). */
+            ticketPrice: number;
+            /**
+             * @description Come si divide il montepremi al netto della fee di piattaforma.
+             * @enum {string}
+             */
+            prizeScheme: "winner_takes_all" | "split_70_30";
+            /** @description Montepremi attualmente in gioco: è una **proiezione** del ledger (saldo dell’escrow del torneo), non un campo memorizzato. */
+            prizePool: number;
             /** @description Vista denormalizzata delle iscrizioni. */
             participants: {
                 squadId: string;
@@ -2981,7 +3323,7 @@ export interface components {
             id: string;
             tournamentId: string;
             /** @enum {string} */
-            type: "created" | "registration_opened" | "squad_registered" | "squad_withdrawn" | "referee_assigned" | "started" | "match_result_recorded" | "match_result_corrected" | "completed" | "cancelled";
+            type: "created" | "registration_opened" | "squad_registered" | "squad_withdrawn" | "referee_assigned" | "started" | "match_result_recorded" | "match_result_corrected" | "completed" | "payout_anomaly" | "cancelled";
             /** Format: date-time */
             at: string;
             /** @description Chi ha compiuto l’azione. Non è mai anonima. */
@@ -2996,6 +3338,79 @@ export interface components {
             data: components["schemas"]["TournamentEvent"][];
             page: number;
             limit: number;
+            total: number;
+        };
+        /** LedgerTransaction */
+        LedgerTransaction: {
+            id: string;
+            /** @description Identificativo della transazione in partita doppia. */
+            txId: string;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            type: "welcome_bonus" | "ticket_purchase" | "ticket_refund" | "prize_payout" | "fee_collected" | "admin_adjustment";
+            /** @description Effetto netto sul saldo del richiedente: positivo accredita, negativo addebita. */
+            amount: number;
+            tournamentId?: string;
+            /** @description Presente sulle rettifiche amministrative e sugli storni. */
+            reason?: string;
+        };
+        /** Wallet */
+        Wallet: {
+            /** @description Saldo in token: è la **somma** dei movimenti, non un campo memorizzato (ADR-007 D1). */
+            balance: number;
+            transactions: {
+                data: components["schemas"]["LedgerTransaction"][];
+                page: number;
+                limit: number;
+                total: number;
+            };
+        };
+        /** Progression */
+        Progression: {
+            userId: string;
+            /** @description Somma dei punti guadagnati: una proiezione degli eventi. */
+            points: number;
+            /** @enum {string} */
+            league: "bronze" | "silver" | "gold";
+            /** @description Punti mancanti alla lega successiva. **`0` anche per chi e gia nella piu alta**: li non e «manca poco», e «non c’e un dopo». */
+            pointsToNextLeague: number;
+            /** @description Primi posti conquistati. Immutabili: un trofeo non si toglie (ADR-008 D6). */
+            trophies: {
+                tournamentId: string;
+                /** @enum {string} */
+                game: "valorant" | "lol" | "cs2" | "warzone" | "fifa" | "rocket-league";
+                /** Format: date-time */
+                at: string;
+            }[];
+            /** @description Gli ultimi movimenti di progressione, dal piu recente. */
+            recentEvents: {
+                /** @enum {string} */
+                type: "points_awarded" | "trophy_awarded";
+                tournamentId: string;
+                /** @enum {string} */
+                game: "valorant" | "lol" | "cs2" | "warzone" | "fifa" | "rocket-league";
+                /** @description `1` vincitore, `2` finalista, `3` semifinalista, `4` partecipazione. Dal quarto posto in giu il tabellone non ordina. */
+                placement: number;
+                points?: number;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        /** LeaderboardPage */
+        LeaderboardPage: {
+            data: {
+                userId: string;
+                username: string;
+                points: number;
+                /** @enum {string} */
+                league: "bronze" | "silver" | "gold";
+                /** @description Numero di primi posti. */
+                trophies: number;
+            }[];
+            page: number;
+            limit: number;
+            /** @description Giocatori con almeno un evento di progressione. */
             total: number;
         };
     };

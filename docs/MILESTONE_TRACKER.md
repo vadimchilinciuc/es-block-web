@@ -4,7 +4,10 @@
 **FE-M1 è chiusa sul risultato**. L'app si installa da Chrome e si apre in finestra
 propria; DevTools conferma il criterio 1 di `ADR-003` (solo il refresh token è persistito).
 Nello stesso giorno il contratto è stato **rigenerato dopo M3-B** del backend: entrano le
-rotte e i tipi dei tornei, e `Squad` acquista `platform`.
+rotte e i tipi dei tornei, e `Squad` acquista `platform`. Poi **rigenerato una seconda
+volta dopo M4-A e M4-B** (ledger, punti e leghe): entrano quattro rotte — `/wallet`,
+`/leaderboard`, `/players/{userId}/progression`, `/admin/ledger/adjust` — e quattro tipi
+nominati. **Nessun codice le usa ancora**: sono tipi, non schermate.
 **Milestone attiva: FE-M2 — Clan e Squad**, aperta l'11/08/2026 e divisa in **FE-M2a**
 (lettura, **chiusa**) e **FE-M2b** (scrittura, non iniziata). FE-M2a è consegnata sotto il
 gate e senza la sezione «squad del clan»: tre lacune del contratto, aperte verso il
@@ -29,14 +32,14 @@ Legenda:
 Il frontend non può andare oltre il backend. Stato lato `../ES-BLOCK-FASTIFY` al
 10/08/2026:
 
-| Milestone BE           | Stato                                               | Cosa sblocca qui              |
-| ---------------------- | --------------------------------------------------- | ----------------------------- |
-| M1 Fondamenta          | committata; spec OpenAPI 3.1                        | **FE-M1**: auth e profilo     |
-| M2 Clan e Squad        | contratto clan/squad già nello spec                 | FE-M2 (bozza, ora apribile)   |
-| M3 Torneo end-to-end   | **M3-B committata**: rotte e tipi tornei nello spec | FE-M3                         |
-| M4 Economia e leghe    | non iniziata                                        | saldo, biglietti, classifiche |
-| M5 Verifica screenshot | non iniziata                                        | upload e dispute              |
-| M6 On-chain            | non iniziata                                        | claim NFT, withdraw, SIWE     |
+| Milestone BE           | Stato                                               | Cosa sblocca qui                    |
+| ---------------------- | --------------------------------------------------- | ----------------------------------- |
+| M1 Fondamenta          | committata; spec OpenAPI 3.1                        | **FE-M1**: auth e profilo           |
+| M2 Clan e Squad        | contratto clan/squad già nello spec                 | FE-M2 (bozza, ora apribile)         |
+| M3 Torneo end-to-end   | **M3-B committata**: rotte e tipi tornei nello spec | FE-M3                               |
+| M4 Economia e leghe    | **M4-A e M4-B nello spec**: ledger, punti e leghe   | FE-M4: wallet, classifica, carriera |
+| M5 Verifica screenshot | non iniziata                                        | upload e dispute                    |
+| M6 On-chain            | non iniziata                                        | claim NFT, withdraw, SIWE           |
 
 ---
 
@@ -456,23 +459,81 @@ bracket e la macchina a stati del torneo sono esplicitamente segnati come mancan
 
 ---
 
-# M4 in arrivo — non è nel contratto
+# FE-M4 — Economia, punti e leghe _(bozza)_
 
-Il backend sta lavorando a M4 (economia e leghe). **Oggi non è nello spec** e non deve
-finire nel nostro schema generato finché non è committato lato BE. Tre cose di design da
-non perdere, perché vanno decise prima di scrivere le schermate:
+`[?]` **Bozza.** M4 **è nel contratto** dalla rigenerazione dell'11/08/2026 (M4-A ledger
+e M4-B punti e leghe, insieme): i tipi ci sono, le pagine no. Nessun codice usa ancora
+queste rotte, e la milestone attiva resta FE-M2.
+
+## Cosa è entrato nel contratto
+
+| Rotta                               | Regime             | Tipo                             |
+| ----------------------------------- | ------------------ | -------------------------------- |
+| `GET /wallet`                       | autenticata        | `Wallet` (+ `LedgerTransaction`) |
+| `GET /leaderboard`                  | **pubblica**       | `LeaderboardPage`                |
+| `GET /players/{userId}/progression` | **pubblica**       | `Progression`                    |
+| `POST /admin/ledger/adjust`         | autenticata, Admin | —                                |
+
+Inoltre: `Tournament` acquista `ticketPrice`, `prizeScheme`
+(`winner_takes_all` \| `split_70_30`) e `prizePool`, tutti **obbligatori**; `UserProfile`
+acquista `points` e `league`, **opzionali**; `ErrorResponse.details` acquista `balance`.
+
+## Decisioni di prodotto registrate
+
+Prese lato backend, e da rispettare nel disegno delle pagine:
+
+- **Welcome bonus di 100 token** alla registrazione (`welcome_bonus` nel ledger).
+- **Il biglietto lo paga il leader** della squad, come è lui a iscriverla: l'iscrizione
+  impegna la squad (`ADR-005` D6, confermato dal contratto su `register`).
+- **Il premio va al leader**, non diviso fra i membri.
+- **I punti vanno a TUTTI i membri**, non al solo leader. È l'asimmetria che regge la
+  distinzione fra i due regimi: il denaro segue la responsabilità, il merito segue la
+  partecipazione. Una UI che le confondesse racconterebbe una regola sbagliata.
+- **Leghe `bronze` / `silver` / `gold`**, con soglie **0 / 1000 / 5000** punti.
+  _Le soglie non compaiono nello spec_ — il contratto espone la lega, non la regola che la
+  produce: a schermo si usa `pointsToNextLeague`, che il backend calcola, e non si
+  ricalcola la soglia lato client.
+- **Trofei solo al 1° posto**, e **immutabili**: un trofeo non si toglie (`ADR-008` D6).
+
+## Le tre note di design, ancora valide
 
 1. **Wallet privato, progression pubblica**: sono due regimi distinti in UI, non due
-   sezioni della stessa pagina. La progression è **condivisibile** — è materiale da
-   link, coerente col dettaglio torneo apribile senza login; il wallet **mai**.
-2. **Il `409` insufficient-funds porterà il saldo nei `details`**: è il primo errore
-   **azionabile** del contratto — non «operazione fallita» ma «ti mancano N token». Il
-   pattern UI va disegnato come parente stretto dell'errore sul campo (`ApiError.detailFor`
-   → `FormField`), non come un alert generico in testa.
-3. **`GET /profile` si arricchirà di `points` e `league`**, e la registrazione darà un
-   welcome bonus di 100 token. Nota di flusso: arriva **dopo l'auto-login** che segue il
-   `201` — il primo profilo che l'utente vede è già quello con il bonus, e va mostrato
-   come tale, non lasciato passare in silenzio.
+   sezioni della stessa pagina. La progression è **il palmarès** — condivisibile,
+   materiale da link, coerente col dettaglio torneo apribile senza login; il wallet
+   **mai**. Il contratto lo dice esplicitamente: «quanto hai vinto è pubblico, quanto
+   **hai** non lo è». Verificato sui tipi generati: `Progression` non contiene né saldo
+   né transazioni.
+2. **Il `409` insufficient-funds porta il saldo nei `details`** — ora è nel contratto
+   (`ErrorResponse.details[].balance`). È il primo errore **azionabile**: non «operazione
+   fallita» ma «ti mancano N token». Il pattern UI va disegnato come parente stretto
+   dell'errore sul campo (`ApiError.detailFor` → `FormField`), non come un alert generico
+   in testa.
+3. **`GET /profile` si è arricchito di `points` e `league`**, e la registrazione dà il
+   welcome bonus. Nota di flusso: arriva **dopo l'auto-login** che segue il `201` — il
+   primo profilo che l'utente vede è già quello con il bonus, e va mostrato come tale,
+   non lasciato passare in silenzio.
+
+## Pagine da progettare
+
+- [?] **Wallet**: saldo e movimenti paginati. Di ogni transazione il contratto dà **solo
+  l'effetto sul proprio conto** (`amount` positivo accredita, negativo addebita): nessuna
+  controparte, quindi nessuna colonna «da / a» da inventare
+- [?] **Classifica** pubblica e paginata — `page`/`limit`, ordine stabile a parità di
+  punti. Punti **globali** in v1, non per gioco: nessun filtro per gioco da promettere
+- [?] **Carriera di un giocatore** (`/players/{userId}/progression`), pubblica: punti,
+  lega, `pointsToNextLeague`, trofei, eventi recenti. Attenzione a
+  `pointsToNextLeague: 0`, che vale **anche per chi è già in `gold`**: lì non è «manca
+  poco», è «non c'è un dopo» — due stati diversi che il numero non distingue
+- [?] Il **costo del biglietto prima di confermare** l'iscrizione è già una voce di FE-M3
+  e resta lì: qui si aggiunge solo che `ticketPrice: 0` va reso come **gratuito**, non
+  come «0 token», e che a pagare è il leader
+- [?] **La pagina profilo esistente** (`src/routes/_auth/profile.tsx`) oggi non mostra
+  `points` e `league`, che sono ora nel tipo e opzionali. Se mostrarli lì o rimandare
+  alla carriera è una decisione da prendere **insieme** alle pagine qui sopra, non
+  di straforo: sono opzionali nel contratto, quindi la UI deve reggere la loro assenza
+- [?] Fuori o dentro il gate: la classifica e la carriera sono **pubbliche nel contratto**,
+  e sono le prime rotte per cui la scelta di visibilità non dipende più dal backend.
+  Si lega alla decisione ancora aperta su elenco e dettaglio clan
 
 ---
 
@@ -484,6 +545,10 @@ non perdere, perché vanno decise prima di scrivere le schermate:
    come parla con il backend (stessa origin o CORS). È il **trigger di revisione 1**
    di `ADR-003`: insieme a M4 del BE riapre la questione del refresh in cookie
    `HttpOnly`.
+   **Vincolo dal backend, registrato l'11/08/2026:** nessun ambiente con **dati reali**
+   finché mancano la **verifica dell'email** e l'**anti multi-accounting**. Con un welcome
+   bonus di 100 token per registrazione, un'iscrizione senza verifica è una zecca aperta.
+   Non blocca un ambiente di prova con dati finti — blocca il primo che conti qualcosa.
 3. **i18n**: oggi le stringhe sono in italiano nel codice. Se servirà l'inglese, prima
    c'è meno da riscrivere.
 4. **Aggiornamenti in tempo reale** per bracket e partite: il backend non ha oggi un
