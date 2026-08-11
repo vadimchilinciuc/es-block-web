@@ -3,9 +3,11 @@
 **Ultimo aggiornamento:** 11/08/2026 — le due verifiche a mano sono state eseguite:
 **FE-M1 è chiusa sul risultato**. L'app si installa da Chrome e si apre in finestra
 propria; DevTools conferma il criterio 1 di `ADR-003` (solo il refresh token è persistito).
-**Milestone attiva:** nessuna — FE-M1 completata l'11/08/2026, FE-M2 è ancora una bozza
-dipendente dal backend. L'invito all'installazione nella UI è uscito dalla milestone →
-Backlog.
+Nello stesso giorno il contratto è stato **rigenerato dopo M3-B** del backend: entrano le
+rotte e i tipi dei tornei, e `Squad` acquista `platform`.
+**Milestone attiva:** nessuna — FE-M1 completata l'11/08/2026. FE-M2 resta una bozza, ma
+**non è più bloccata**: la sua unica dipendenza dichiarata (lo schema `Squad`) è chiusa.
+L'invito all'installazione nella UI è uscito dalla milestone → Backlog.
 
 **Regola:** si lavora su una milestone alla volta, e ogni componente nuovo deve chiudere
 una voce esplicita della checklist. Dopo ogni blocco completato, questo file si aggiorna.
@@ -25,14 +27,14 @@ Legenda:
 Il frontend non può andare oltre il backend. Stato lato `../ES-BLOCK-FASTIFY` al
 10/08/2026:
 
-| Milestone BE           | Stato                               | Cosa sblocca qui              |
-| ---------------------- | ----------------------------------- | ----------------------------- |
-| M1 Fondamenta          | committata; spec OpenAPI 3.1        | **FE-M1**: auth e profilo     |
-| M2 Clan e Squad        | contratto clan/squad già nello spec | FE-M2 (resta bozza)           |
-| M3 Torneo end-to-end   | non iniziata                        | FE-M3                         |
-| M4 Economia e leghe    | non iniziata                        | saldo, biglietti, classifiche |
-| M5 Verifica screenshot | non iniziata                        | upload e dispute              |
-| M6 On-chain            | non iniziata                        | claim NFT, withdraw, SIWE     |
+| Milestone BE           | Stato                                               | Cosa sblocca qui              |
+| ---------------------- | --------------------------------------------------- | ----------------------------- |
+| M1 Fondamenta          | committata; spec OpenAPI 3.1                        | **FE-M1**: auth e profilo     |
+| M2 Clan e Squad        | contratto clan/squad già nello spec                 | FE-M2 (bozza, ora apribile)   |
+| M3 Torneo end-to-end   | **M3-B committata**: rotte e tipi tornei nello spec | FE-M3                         |
+| M4 Economia e leghe    | non iniziata                                        | saldo, biglietti, classifiche |
+| M5 Verifica screenshot | non iniziata                                        | upload e dispute              |
+| M6 On-chain            | non iniziata                                        | claim NFT, withdraw, SIWE     |
 
 ---
 
@@ -251,6 +253,9 @@ era un browser da aprire.
 - [x] Le chiamate all'API nei test sono **mockate**: nessun test che dipende da un
       backend acceso — `fetch` è sostituito con `vi.stubGlobal`, e il client e lo store
       sotto test sono quelli veri
+- [~] **Flakiness osservata una volta** (11/08, 6 test su 5 file, mai ripresentata in sei
+  run): ipotesi timeout jsdom sotto carico su Windows; se si ripresenta, alzare
+  `testTimeout` di Vitest o rivedere i `waitFor` lunghi — **non** rieseguire finché passa
 
 ---
 
@@ -285,9 +290,12 @@ idee: sono cose che qualcuno ha già deciso di non fare adesso.
 `[?]` **Bozza.** Il contratto però **esiste già** nello schema generato: `clans`,
 `clans/{clanId}`, `clans/{clanId}/squads`, `squads/{squadId}` e le azioni di squad
 (`invite`, `request`, `respond`, `leave`, `kick`, `transfer-leadership`,
-`cooldown-reset`), con i tipi `Clan`, `ClanPage`, `Squad`, `MembershipEvent`. Resta
-una bozza `[?]` **dipendente dal BE**: FE-M1 viene prima, e finché M2 del backend non
-è chiusa queste voci sono un'intenzione, non un piano.
+`cooldown-reset`), con i tipi `Clan`, `ClanPage`, `Squad`, `MembershipEvent`.
+
+**Il blocco dichiarato non c'è più.** L'unica dipendenza esplicita di questa bozza era
+«lo schema `Squad` cambierà con M3»: con la rigenerazione dell'11/08/2026 il cambio è
+arrivato ed è nel contratto committato. FE-M2 è **apribile**. Resta `[?]` perché non
+l'abbiamo aperta, non perché manchi qualcosa a monte.
 
 - [?] Creazione di un clan, invito e accettazione di membri
 - [?] Creazione di una squad per gioco all'interno di un clan
@@ -299,9 +307,11 @@ una bozza `[?]` **dipendente dal BE**: FE-M1 viene prima, e finché M2 del backe
 - [?] Distinzione visiva chiara tra identità (clan) e formazione (squad)
 - [?] Ruoli dentro il clan: chi può invitare, chi può sciogliere — **da definire con il
   backend**
-- [?] **Squad mono-piattaforma**, con un campo `platform` — decisione già presa dal
-  backend per la sua M3: lo schema `Squad` cambierà, e la UI delle squad nasce con la
-  piattaforma come attributo strutturale, non come filtro aggiunto dopo
+- [?] **Squad mono-piattaforma**, con un campo `platform` — **la dipendenza è chiusa**:
+  con la rigenerazione post-M3-B lo schema `Squad` porta un `platform` obbligatorio
+  (`PC` | `Xbox` | `PlayStation`), e lo stesso campo è obbligatorio nel corpo di
+  `POST /clans/{clanId}/squads`. Lo schema è definitivo nel contratto: la UI delle squad
+  nasce con la piattaforma come attributo strutturale, non come filtro aggiunto dopo
 
 ---
 
@@ -326,8 +336,33 @@ bracket e la macchina a stati del torneo sono esplicitamente segnati come mancan
   proposta dell'AI si mostra **sempre** come proposta, mai come esito
   (`PROJECT_CONTEXT.md` §5, confine 7)
 - [?] Decisioni di prodotto **già prese lato backend**: le piattaforme ammesse le sceglie
-  il Creator (singola o cross), e la v1 fa **single elimination**. Le rotte entrano nel
-  contratto solo a **M3-B conclusa**: fino ad allora qui non c'è nulla da tipizzare
+  il Creator (singola o cross), e la v1 fa **single elimination**. Le rotte entravano nel
+  contratto solo a **M3-B conclusa**: **sono arrivate con la rigenerazione
+  dell'11/08/2026** — 11 percorsi `tournaments` (elenco pubblico, dettaglio,
+  `open-registration`, `register`, `withdraw`, `start`, risultato e correzione di un
+  match, `assign-referee`, `cancel`, `events`) e i tipi `Tournament`, `Bracket`,
+  `TournamentPage`, `TournamentEvent`, `TournamentEventPage`. Da qui in poi c'è da
+  tipizzare: nessun codice li usa ancora
+
+---
+
+# M4 in arrivo — non è nel contratto
+
+Il backend sta lavorando a M4 (economia e leghe). **Oggi non è nello spec** e non deve
+finire nel nostro schema generato finché non è committato lato BE. Tre cose di design da
+non perdere, perché vanno decise prima di scrivere le schermate:
+
+1. **Wallet privato, progression pubblica**: sono due regimi distinti in UI, non due
+   sezioni della stessa pagina. La progression è **condivisibile** — è materiale da
+   link, coerente col dettaglio torneo apribile senza login; il wallet **mai**.
+2. **Il `409` insufficient-funds porterà il saldo nei `details`**: è il primo errore
+   **azionabile** del contratto — non «operazione fallita» ma «ti mancano N token». Il
+   pattern UI va disegnato come parente stretto dell'errore sul campo (`ApiError.detailFor`
+   → `FormField`), non come un alert generico in testa.
+3. **`GET /profile` si arricchirà di `points` e `league`**, e la registrazione darà un
+   welcome bonus di 100 token. Nota di flusso: arriva **dopo l'auto-login** che segue il
+   `201` — il primo profilo che l'utente vede è già quello con il bonus, e va mostrato
+   come tale, non lasciato passare in silenzio.
 
 ---
 
