@@ -3,6 +3,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { Button } from '@/components/Button';
 import { FormAlert } from '@/components/FormAlert';
 import { Pagination } from '@/components/Pagination';
+import { useSessionState } from '@/features/auth/queries';
 import { FIRST_PAGE, pageCount, useClans } from '@/features/clans/queries';
 import type { Clan } from '@/features/clans/queries';
 import { formErrorMessage } from '@/lib/api/errors';
@@ -111,9 +112,32 @@ function ClansPage() {
 function Layout({ children }: { children: React.ReactNode }) {
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10">
-      <h1 className="text-2xl font-bold tracking-tight">Clan</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">Clan</h1>
+        <CreateClanLink />
+      </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * Il comando compare solo a chi ha una sessione. Da anonimo l'elenco resta
+ * pulito: portare al login qualcuno che non aveva chiesto di entrare è un
+ * vicolo cieco travestito da invito, e la pagina esiste proprio perché la si
+ * possa guardare senza account.
+ */
+function CreateClanLink() {
+  const sessionState = useSessionState();
+  if (sessionState !== 'authenticated') return null;
+
+  return (
+    <Link
+      to="/clans/new"
+      className="inline-flex min-h-11 items-center rounded-md bg-brand px-4 font-medium text-brand-contrast"
+    >
+      Crea un clan
+    </Link>
   );
 }
 

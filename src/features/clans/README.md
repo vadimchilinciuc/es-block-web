@@ -6,7 +6,7 @@ che la contiene: dividerli in due feature spaccherebbe un dominio per simmetria.
 
 ## Cosa c'è
 
-`queries.ts` — sola lettura, FE-M2a:
+`queries.ts` — letture, FE-M2a:
 
 | Hook / funzione                  | Rotta                        | Note                                                                   |
 | -------------------------------- | ---------------------------- | ---------------------------------------------------------------------- |
@@ -24,6 +24,42 @@ Sono gerarchiche — `['clans']` invalida il dominio, `['clans', 'list']` gli el
 Le squad di un clan stanno **sotto** la chiave di quel clan
 (`['clans', 'detail', id, 'squads', …]`): invalidare il clan invalida anche le sue squad,
 che è quasi sempre ciò che si vuole dopo una scrittura.
+
+`mutations.ts` — scritture, FE-M2b. Otto, tutte sul client generato:
+
+| Hook                           | Rotta                                   | Invalida                           |
+| ------------------------------ | --------------------------------------- | ---------------------------------- |
+| `useCreateClan()`              | `POST /clans`                           | `clanKeys.lists`                   |
+| `useCreateSquad(clanId)`       | `POST /clans/{clanId}/squads`           | `clanKeys.detail` (copre le squad) |
+| `useInviteToSquad(squadId)`    | `POST /squads/{id}/invite`              | squad **e** clan                   |
+| `useRequestToJoin(squadId)`    | `POST /squads/{id}/request`             | squad **e** clan                   |
+| `useRespondToPending(squadId)` | `POST /squads/{id}/respond`             | squad **e** clan                   |
+| `useLeaveSquad(squadId)`       | `POST /squads/{id}/leave`               | squad **e** clan                   |
+| `useKickFromSquad(squadId)`    | `POST /squads/{id}/kick`                | squad **e** clan                   |
+| `useTransferLeadership(id)`    | `POST /squads/{id}/transfer-leadership` | squad **e** clan                   |
+
+**Perché anche il clan, sempre.** `SquadSummary.membersCount` vive in
+`['clans','detail',id,'squads',…]`, che sta _sotto_ la chiave del clan e non sotto quella
+della squad: invalidare `squadKeys.detail` non la sfiora. Si invalidano entrambe anche per
+le azioni che il conteggio non lo toccano, perché distinguere caso per caso vorrebbe dire
+scrivere qui quali azioni cambiano la composizione di una squad — cioè una regola di
+dominio, che è esattamente ciò che non va replicato lato client.
+
+`errors.ts` — `membershipErrorMessage()`: l'**unico** messaggio riscritto lato client è
+il cooldown, perché il backend manda la data in ISO dentro un `message` altrimenti
+corretto. Tutto il resto è il testo del backend, che è già in italiano.
+
+## Le scritture, in breve
+
+- **Pessimistiche**: nessun optimistic update. A successo si invalida, a errore si mostra.
+- **Il ruolo si deriva dai fatti**: `profile.id === leaderId` per il leader,
+  `=== ownerId` per il proprietario del clan, la presenza in `members` per il membro. Non
+  esistono ruoli calcolati altrove.
+- **Le regole restano al backend**: «chiedi di entrare» si vede anche a chi è in cooldown,
+  e l'uscita si offre anche al leader. Un'azione nascosta per una regola che il client non
+  conosce è una strada tolta senza spiegazione.
+- **Conferma a due passi** per espulsione, uscita e passaggio di leadership
+  (`components/ConfirmAction.tsx`). Le altre partono al click: nessuna è irreversibile.
 
 ## Il breaking dell'11/08, recepito
 
@@ -47,10 +83,13 @@ Due conseguenze che restano vere:
 1. **Gli id di profilo non si risolvono ancora tutti in nomi.** `members[]` e
    `pending[]` ora portano lo `username`, ma `Clan.ownerId` no: resta un id a schermo
    nel dettaglio clan. `GET /players/{userId}` (`PlayerCard`) esiste ed è pubblica —
-   la pagina che la usa è però ancora da costruire, e si decide con FE-M2b o FE-M4.
-2. **`ApiErrorDetail` è più stretto del contratto**: qui `path` e `message` sono
-   obbligatori, nello spec sono entrambi opzionali. Da allineare in FE-M2b, insieme
-   agli errori di dominio.
+   la pagina che la usa è però ancora da costruire, e si decide con FE-M4.
+2. **Non c'è una ricerca utenti, e serve per invitare.** `POST /squads/{id}/invite`
+   vuole un `playerId` di 24 esadecimali, e nessuna rotta trova una persona per nome:
+   `GET /players/{userId}` risolve un id, non lo cerca. Il form accetta l'id
+   **incollato** e lo dice nell'aiuto del campo, ma di fatto invitare qualcuno oggi
+   vuol dire farsi mandare il proprio id da lui. Preferenza dichiarata: una
+   `GET /players?username=…`, anche solo per corrispondenza esatta.
 
 ## Dove vivono le pagine, e perché
 
@@ -73,8 +112,13 @@ Lo spostamento **non ha cambiato gli URL**: `_auth` è un layout pathless.
 - **Niente real-time.** I `pending` si aggiornano al refetch: il backend non ha né
   WebSocket né SSE.
 
-## Rimandato a FE-M2b
+## Ancora aperto
 
-Creazione di clan e squad, inviti, richieste, accettazione e rifiuto, uscita, kick,
-trasferimento della leadership, e gli errori di dominio a UI — fra cui il `409` di
-cooldown, per il quale `lib/api/errors.ts` espone già `cooldownUntilFrom()`.
+- **Storico di membership**: nel backend è una serie di eventi append-only
+  (`MembershipEvent`), non uno stato. La UI dovrà mostrarlo come cronologia, e non c'è.
+- **Sciogliere una squad** non ha una rotta: si scioglie uscendo come ultimo membro.
+- **Modifica e cancellazione di un clan** (`PUT` / `DELETE /clans/{clanId}`) sono nel
+  contratto ma non hanno pagina: cosa succede alle squad di un clan cancellato è una
+  decisione di prodotto che nessuno ha preso.
+- **Ruoli dentro il clan** — chi può invitare, chi può sciogliere — da definire con il
+  backend.

@@ -32,6 +32,38 @@ export type SquadPending = Squad['pending'][number];
 /** Un elemento di `Squad.members`: `{ userId, username? }`. */
 export type SquadMember = Squad['members'][number];
 
+export type Game = Squad['game'];
+export type Platform = Squad['platform'];
+
+/**
+ * I giochi e le piattaforme come li enumera il contratto, con l'etichetta da
+ * mostrare — `rocket-league` è un valore dell'API, «Rocket League» è ciò che si
+ * legge.
+ *
+ * Sono `Record<Game, string>` e non array **per costruzione**: un `Record` su
+ * un'unione è esaustivo, quindi il giorno che il backend aggiunge un gioco
+ * questo file smette di compilare. Un array di stringhe accetterebbe la
+ * dimenticanza in silenzio, e il gioco nuovo semplicemente non comparirebbe
+ * nella tendina.
+ */
+export const GAME_LABELS: Record<Game, string> = {
+  valorant: 'Valorant',
+  lol: 'League of Legends',
+  cs2: 'Counter-Strike 2',
+  warzone: 'Warzone',
+  fifa: 'FIFA',
+  'rocket-league': 'Rocket League'
+};
+
+export const PLATFORM_LABELS: Record<Platform, string> = {
+  PC: 'PC',
+  Xbox: 'Xbox',
+  PlayStation: 'PlayStation'
+};
+
+export const GAMES = Object.keys(GAME_LABELS) as Game[];
+export const PLATFORMS = Object.keys(PLATFORM_LABELS) as Platform[];
+
 /**
  * Come si chiama una persona a schermo.
  *

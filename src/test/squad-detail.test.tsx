@@ -48,6 +48,28 @@ const SQUAD = {
   updatedAt: '2026-08-01T10:00:00.000Z'
 };
 
+/**
+ * La pagina ora chiede anche **chi sta guardando** (`GET /profile`), per
+ * decidere quali azioni mostrare. Questi test difendono la sola lettura, quindi
+ * rispondono con un estraneo: le azioni contestuali hanno il loro file.
+ */
+const OUTSIDER_PROFILE = {
+  id: 'player-estraneo',
+  username: 'estraneo',
+  email: 'estraneo@example.com',
+  roles: ['Player'],
+  createdAt: '2026-08-01T10:00:00.000Z',
+  updatedAt: '2026-08-01T10:00:00.000Z'
+};
+
+/** Le tre risposte che servono per aprire la pagina: sessione, squad, profilo. */
+function mockSquadPage(squad: unknown = SQUAD): void {
+  fetchMock
+    .mockResolvedValueOnce(jsonResponse(200, { accessToken: OPAQUE_ACCESS }))
+    .mockResolvedValueOnce(jsonResponse(200, squad))
+    .mockResolvedValueOnce(jsonResponse(200, OUTSIDER_PROFILE));
+}
+
 /** La sezione che sta sotto un'intestazione, per interrogarla da sola. */
 function sectionFor(name: string): HTMLElement {
   const heading = screen.getByRole('heading', { name });
@@ -86,9 +108,7 @@ describe('dettaglio squad', () => {
 
   test('inviti e richieste stanno in due sezioni distinte', async () => {
     // Arrange — un invito e una richiesta, che non devono mescolarsi
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse(200, { accessToken: OPAQUE_ACCESS }))
-      .mockResolvedValueOnce(jsonResponse(200, SQUAD));
+    mockSquadPage();
 
     // Act
     await mountApp('/squads/squad-1', { refreshToken: OPAQUE_REFRESH });
@@ -113,9 +133,7 @@ describe('dettaglio squad', () => {
 
   test('gioco e piattaforma si vedono, e il clan è un link', async () => {
     // Arrange
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse(200, { accessToken: OPAQUE_ACCESS }))
-      .mockResolvedValueOnce(jsonResponse(200, SQUAD));
+    mockSquadPage();
 
     // Act
     await mountApp('/squads/squad-1', { refreshToken: OPAQUE_REFRESH });
@@ -131,9 +149,7 @@ describe('dettaglio squad', () => {
 
   test('il leader è marcato dentro la formazione, non elencato a parte', async () => {
     // Arrange
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse(200, { accessToken: OPAQUE_ACCESS }))
-      .mockResolvedValueOnce(jsonResponse(200, SQUAD));
+    mockSquadPage();
 
     // Act
     await mountApp('/squads/squad-1', { refreshToken: OPAQUE_REFRESH });
@@ -151,9 +167,7 @@ describe('dettaglio squad', () => {
     // Arrange — `username` è opzionale nel contratto: il backend lo omette
     // quando non risolve il profilo, e una riga senza testo sarebbe una
     // persona invisibile in un elenco di persone
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse(200, { accessToken: OPAQUE_ACCESS }))
-      .mockResolvedValueOnce(jsonResponse(200, SQUAD));
+    mockSquadPage();
 
     // Act
     await mountApp('/squads/squad-1', { refreshToken: OPAQUE_REFRESH });
@@ -172,34 +186,44 @@ describe('dettaglio squad', () => {
     expect(screen.queryByText('player-invitato')).not.toBeInTheDocument();
   });
 
-  test('nessun bottone di azione: le scritture sono FE-M2b', async () => {
-    // Arrange
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse(200, { accessToken: OPAQUE_ACCESS }))
-      .mockResolvedValueOnce(jsonResponse(200, SQUAD));
-
-    // Act
-    await mountApp('/squads/squad-1', { refreshToken: OPAQUE_REFRESH });
-    await screen.findByRole('heading', { name: 'Alpha Five' });
-
-    // Assert — la pagina è di lettura: nessun controllo che prometta un'azione
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
-    expect(screen.getByText(/arrivano con FE-M2b/)).toBeInTheDocument();
-  });
-
   test('una squad sciolta lo dichiara', async () => {
     // Arrange
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse(200, { accessToken: OPAQUE_ACCESS }))
-      .mockResolvedValueOnce(jsonResponse(200, { ...SQUAD, active: false }));
+    mockSquadPage({ ...SQUAD, active: false });
 
     // Act
     await mountApp('/squads/squad-1', { refreshToken: OPAQUE_REFRESH });
 
     // Assert
     expect(await screen.findByText('Sciolta')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
       /non partecipa più ai tornei/
     );
+  });
+
+  /**
+   * Prende il posto del vecchio «nessun bottone di azione: le scritture sono
+   * FE-M2b», che questo task rende falso: le scritture ci sono. Il fatto che
+   * merita ancora una difesa è diverso, ed è più stretto — su una squad
+   * **sciolta** non se ne offre nessuna.
+   */
+  test('su una squad sciolta non si offre nessuna azione', async () => {
+    // Arrange — il leader in persona, sulla propria squad sciolta: se le
+    // azioni comparissero a qualcuno, comparirebbero a lui
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, { accessToken: OPAQUE_ACCESS }))
+      .mockResolvedValueOnce(jsonResponse(200, { ...SQUAD, active: false }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, { ...OUTSIDER_PROFILE, id: 'player-leader' })
+      );
+
+    // Act
+    await mountApp('/squads/squad-1', { refreshToken: OPAQUE_REFRESH });
+    await screen.findByRole('heading', { name: 'Alpha Five' });
+
+    // Assert — `active: false` è un fatto del dato, non una regola indovinata
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(
+      screen.getByText(/Su una squad sciolta non c.+ nessuna azione/)
+    ).toBeInTheDocument();
   });
 });

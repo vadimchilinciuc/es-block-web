@@ -3,6 +3,8 @@ import { describe, expect, test } from 'vitest';
 import {
   ApiError,
   cooldownUntilFrom,
+  fieldErrorFrom,
+  formErrorMessage,
   isApiErrorBody,
   toApiError
 } from '@/lib/api/errors';
@@ -46,6 +48,45 @@ describe('toApiError', () => {
       'must NOT have fewer than 8 characters'
     );
     expect(err.detailFor('/email')).toBeUndefined();
+  });
+
+  test('un detail senza path non combacia con nessun campo, e non fa danni', () => {
+    // Arrange — nel contratto `path` e `message` sono opzionali: il 409 di
+    // cooldown manda una voce che porta solo la data, e non nomina un campo
+    const response = new Response(null, { status: 409 });
+    const err = toApiError(response, {
+      statusCode: 409,
+      error: 'Conflict',
+      message: 'Rientro non ancora possibile in questo gioco.',
+      details: [{ cooldownUntil: '2026-08-25T10:00:00.000Z' }]
+    });
+
+    // Act & Assert — la voce c'è, ma non si attacca a nessun campo: il
+    // messaggio resta quello in testa, che è dove deve stare
+    expect(err.details).toHaveLength(1);
+    expect(err.detailFor('/squadId')).toBeUndefined();
+    expect(fieldErrorFrom(err, '/squadId')).toBeUndefined();
+    expect(formErrorMessage(err)).toBe(
+      'Rientro non ancora possibile in questo gioco.'
+    );
+    // …e la data si legge lo stesso: è il dato che rende il rifiuto azionabile
+    expect(cooldownUntilFrom(err)?.toISOString()).toBe(
+      '2026-08-25T10:00:00.000Z'
+    );
+  });
+
+  test('un detail con path ma senza message non inventa un testo', () => {
+    // Arrange
+    const err = toApiError(new Response(null, { status: 400 }), {
+      statusCode: 400,
+      error: 'Bad Request',
+      message: 'Richiesta non valida.',
+      details: [{ path: '/name' }]
+    });
+
+    // Act & Assert — `undefined`, non una stringa vuota: chi chiama deve poter
+    // distinguere «nessun messaggio per questo campo» da «messaggio vuoto»
+    expect(err.detailFor('/name')).toBeUndefined();
   });
 
   test('non fa trapelare un corpo malformato: un 5xx resta un messaggio generico', () => {

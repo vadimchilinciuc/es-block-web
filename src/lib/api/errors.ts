@@ -4,10 +4,18 @@
  * e `details` solo sugli errori di validazione.
  */
 
-/** Un campo rifiutato dalla validazione JSON schema del backend. */
+/**
+ * Un campo rifiutato dalla validazione JSON schema del backend.
+ *
+ * `path` e `message` sono **opzionali**, come nel contratto: una voce di
+ * `details` non è per forza un campo rifiutato. Il `409` di cooldown ne porta
+ * una con il solo `cooldownUntil`, e il `409` di fondi insufficienti una con il
+ * solo `balance`: sono dati che rendono il rifiuto azionabile, non nomi di
+ * campi. Dichiararli obbligatori qui era una promessa che il backend non fa.
+ */
 export interface ApiErrorDetail {
-  path: string;
-  message: string;
+  path?: string;
+  message?: string;
   /**
    * Solo sul `409` di cooldown del lock anti-mercenari: quando il rientro sarà
    * possibile. Il contratto lo dichiara qui dentro, accanto ai campi rifiutati
@@ -53,7 +61,14 @@ export class ApiError extends Error {
     this.details = body.details ?? [];
   }
 
-  /** Messaggio da mostrare per un campo del form, se il backend lo ha rifiutato. */
+  /**
+   * Messaggio da mostrare per un campo del form, se il backend lo ha rifiutato.
+   *
+   * Una voce senza `path` non combacia con nessun campo, e una senza `message`
+   * non ha niente da mostrare: in entrambi i casi si torna `undefined`, e chi
+   * chiama ricade sul messaggio in testa al form. Nessuna delle due è un errore
+   * da segnalare — sono le voci che portano `cooldownUntil` o `balance`.
+   */
   detailFor(fieldPath: string): string | undefined {
     return this.details.find((d) => d.path === fieldPath)?.message;
   }

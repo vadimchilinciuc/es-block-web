@@ -1,19 +1,38 @@
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { FormAlert } from '@/components/FormAlert';
+import { FormField } from '@/components/FormField';
 import { Pagination } from '@/components/Pagination';
+import { Select } from '@/components/Select';
+import { useCurrentUserId } from '@/features/auth/queries';
+import { useCreateSquad } from '@/features/clans/mutations';
 import {
   FIRST_PAGE,
+  GAME_LABELS,
+  GAMES,
+  PLATFORM_LABELS,
+  PLATFORMS,
   pageCount,
   useClan,
   useClanSquads
 } from '@/features/clans/queries';
-import type { SquadSummary } from '@/features/clans/queries';
-import { ApiError, formErrorMessage } from '@/lib/api/errors';
+import type { Game, Platform, SquadSummary } from '@/features/clans/queries';
+import { ApiError, fieldErrorFrom, formErrorMessage } from '@/lib/api/errors';
+
+/** Le opzioni delle tendine, costruite una volta sola dalle enum del contratto. */
+const GAME_OPTIONS = GAMES.map((game) => ({
+  value: game,
+  label: GAME_LABELS[game]
+}));
+
+const PLATFORM_OPTIONS = PLATFORMS.map((platform) => ({
+  value: platform,
+  label: PLATFORM_LABELS[platform]
+}));
 
 /**
  * Dettaglio di un clan, **pubblico** (`GET /clans/{clanId}` ha `security: []`).
@@ -85,8 +104,119 @@ function ClanDetailPage() {
 
       <ClanSquads clanId={clanId} />
 
+      <NewSquadSection clanId={clanId} ownerId={clan.data.ownerId} />
+
       <BackToList />
     </Layout>
+  );
+}
+
+/**
+ * Creare una squad, ma solo per il proprietario del clan.
+ *
+ * Il permesso si deriva da un **fatto del dato** — `profile.id === ownerId` —
+ * non da un ruolo dedotto altrove: è la stessa regola che il backend applicherà
+ * (`403` a chiunque altro), letta dall'unica fonte che il client ha in mano.
+ * Da anonimo `useCurrentUserId()` è `undefined` e la sezione non esiste: non un
+ * form disabilitato, non un invito ad accedere — proprio niente.
+ *
+ * Il form sta **qui**, non su una rotta figlia protetta: la squad nasce dentro
+ * un clan, e vederla comparire nell'elenco sopra è la conferma che è successo.
+ */
+function NewSquadSection({
+  clanId,
+  ownerId
+}: {
+  clanId: string;
+  ownerId: string;
+}) {
+  const currentUserId = useCurrentUserId();
+  if (currentUserId !== ownerId) return null;
+
+  return <NewSquadForm clanId={clanId} />;
+}
+
+function NewSquadForm({ clanId }: { clanId: string }) {
+  const navigate = useNavigate();
+  const create = useCreateSquad(clanId);
+
+  // `noUncheckedIndexedAccess` è attivo: il primo elemento di un array è
+  // `T | undefined` per il compilatore, anche quando le enum del contratto
+  // garantiscono che ci sia. Il default si dichiara, non si indicizza.
+  const [name, setName] = useState('');
+  const [game, setGame] = useState<Game>('valorant');
+  const [platform, setPlatform] = useState<Platform>('PC');
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    create.mutate(
+      { name: name.trim(), game, platform },
+      {
+        onSuccess: (squad) => {
+          void navigate({
+            to: '/squads/$squadId',
+            params: { squadId: squad.id }
+          });
+        }
+      }
+    );
+  }
+
+  const headline =
+    create.error !== null && !hasSquadFieldDetail(create.error)
+      ? formErrorMessage(create.error)
+      : undefined;
+
+  return (
+    <Section title="Crea una squad">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+        {/* L'errore sta qui, accanto all'azione che lo ha prodotto, non in
+            cima alla pagina: il 409 di cooldown sulla fondazione parla di
+            questo form, e in testa sembrerebbe riferito al clan. */}
+        {headline !== undefined && <FormAlert>{headline}</FormAlert>}
+
+        <FormField
+          label="Nome della squad"
+          name="squad-name"
+          required
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          error={fieldErrorFrom(create.error, '/name')}
+          hint="Da 2 a 40 caratteri."
+        />
+
+        <Select
+          label="Gioco"
+          name="squad-game"
+          value={game}
+          options={GAME_OPTIONS}
+          onChange={setGame}
+          error={fieldErrorFrom(create.error, '/game')}
+        />
+
+        {/* Obbligatoria, e strutturale: decide l'eligibilità ai tornei
+            (`ADR-006` D5). Una squad è di una piattaforma sola. */}
+        <Select
+          label="Piattaforma"
+          name="squad-platform"
+          value={platform}
+          options={PLATFORM_OPTIONS}
+          onChange={setPlatform}
+          error={fieldErrorFrom(create.error, '/platform')}
+        />
+
+        <Button type="submit" disabled={create.isPending}>
+          {create.isPending ? 'Creazione…' : 'Crea la squad'}
+        </Button>
+      </form>
+    </Section>
+  );
+}
+
+function hasSquadFieldDetail(error: unknown): boolean {
+  return ['/name', '/game', '/platform'].some(
+    (path) => fieldErrorFrom(error, path) !== undefined
   );
 }
 

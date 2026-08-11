@@ -25,10 +25,17 @@ export type ProfileUpdate =
  */
 export const PROFILE_QUERY_KEY = ['profile'] as const;
 
-export function useProfile() {
+/**
+ * `enabled` serve alle pagine **pubbliche**, che vogliono sapere chi guarda
+ * solo se c'è qualcuno da chiedere: `GET /profile` senza token è un `401`, e
+ * chiamarla da anonimo produrrebbe un errore per una domanda a cui si conosce
+ * già la risposta. Dentro il gate si omette, e vale `true`.
+ */
+export function useProfile(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: PROFILE_QUERY_KEY,
-    queryFn: () => unwrap(api.GET(PROFILE_PATH))
+    queryFn: () => unwrap(api.GET(PROFILE_PATH)),
+    enabled: options.enabled ?? true
   });
 }
 

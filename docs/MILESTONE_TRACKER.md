@@ -12,10 +12,13 @@ Infine, **una terza rigenerazione** lo stesso giorno — il «contratto di lettu
 pubblica»: clan pubblici, `GET /clans/{clanId}/squads`, `GET /players/{userId}`, e un
 **breaking atteso** su `Squad.members`/`pending`, che ha rotto il typecheck in cinque
 punti — esattamente come `ADR-002` vuole che un cambio di contratto si manifesti.
-**Milestone attiva: FE-M2 — Clan e Squad**, aperta l'11/08/2026 e divisa in **FE-M2a**
-(lettura, **chiusa**) e **FE-M2b** (scrittura, non iniziata). **Le tre lacune del
-contratto aperte da FE-M2a sono chiuse tutte e tre**: il dettaglio clan elenca le sue
-squad, le persone hanno un nome, e le pagine clan sono fuori dal gate.
+**FE-M2 — Clan e Squad è chiusa**, aperta e conclusa l'11/08/2026: **FE-M2a** la lettura,
+**FE-M2b** la scrittura — creazione di clan e squad, e le sei azioni di membership, con
+gli errori di dominio a schermo e il flusso verificato contro il backend vero. Le tre
+lacune del contratto aperte da FE-M2a sono chiuse tutte e tre: il dettaglio clan elenca
+le sue squad, le persone hanno un nome, e le pagine clan sono fuori dal gate.
+**Prossima milestone da scegliere**: FE-M3 (tornei) o FE-M4 (economia e leghe), entrambe
+in bozza e entrambe sbloccate dal contratto.
 L'invito all'installazione nella UI è uscito da FE-M1 → Backlog.
 
 **Regola:** si lavora su una milestone alla volta, e ogni componente nuovo deve chiudere
@@ -304,7 +307,7 @@ idee: sono cose che qualcuno ha già deciso di non fare adesso.
 
 ---
 
-# FE-M2 — Clan e Squad **(milestone attiva)**
+# FE-M2 — Clan e Squad ✅
 
 **Obiettivo in una riga:** un utente trova un clan, ne apre la scheda, guarda una squad
 con la sua formazione e le richieste in attesa, e — con FE-M2b — entra, invita, esce.
@@ -355,10 +358,16 @@ pubblica» dell'11/08/2026, che ha portato con sé un **breaking atteso** su `Sq
       no. Si decide **con FE-M2b o FE-M4**: è il primo posto dove punti e lega di
       qualcun altro diventano visibili, quindi va disegnata insieme alle pagine della
       progression, non prima
-- [ ] **`ApiErrorDetail` è più stretto del contratto**: qui `path` e `message` sono
-      obbligatori, nello spec sono entrambi opzionali. Non ha ancora fatto danni perché
-      un `path` assente semplicemente non combacia con nessun campo. **Da allineare in
-      FE-M2b**, insieme agli errori di dominio
+- [x] **`ApiErrorDetail` allineato al contratto** (FE-M2b): `path` e `message` sono ora
+      opzionali. Una voce di `details` non è per forza un campo rifiutato — il `409` di
+      cooldown ne porta una con `cooldownUntil`, quello dei fondi con `balance` — e
+      `detailFor` restituisce `undefined` per entrambe, lasciando il messaggio in testa
+- [ ] **Manca una ricerca utenti per invitare.** `POST /squads/{id}/invite` vuole un
+      `playerId` di 24 esadecimali, e nessuna rotta permette di trovare una persona per
+      nome: `GET /players/{userId}` risolve un id, non lo cerca. Il form accetta l'id
+      **incollato** e lo dichiara nell'aiuto del campo, ma invitare qualcuno oggi
+      significa farsi mandare il proprio id da lui. Preferenza dichiarata: una
+      `GET /players?username=…`, anche solo per corrispondenza esatta
 
 ---
 
@@ -436,27 +445,74 @@ e si disegna con le pagine della progression (FE-M2b o FE-M4). `Clan.ownerId` re
 a schermo: `Clan` non è cambiato, e nel dettaglio clan non c'è uno `username` da mostrare
 al suo posto.
 
-## FE-M2b — Scrittura _(non iniziata)_
+## FE-M2b — Scrittura ✅
 
-- [ ] Creazione di un clan → `POST /clans`
-- [ ] Creazione di una squad nel clan → `POST /clans/{clanId}/squads`, con `platform`
-      **obbligatoria** nel corpo
-- [ ] Invito a una squad → `POST /squads/{squadId}/invite`
-- [ ] Richiesta di ingresso → `POST /squads/{squadId}/request`
-- [ ] Accettazione e rifiuto → `POST /squads/{squadId}/respond`
-- [ ] Uscita da una squad → `POST /squads/{squadId}/leave`; espulsione → `.../kick`;
-      passaggio di leadership → `.../transfer-leadership`
-- [ ] **Errori di dominio a UI**, ed è la voce che vale più delle altre: il `409` del
-      **lock anti-mercenari di 14 giorni** va spiegato **prima** del tentativo, con la
-      data di sblocco già disponibile via `cooldownUntilFrom()`. Un errore che arriva
-      dopo il click è un'esperienza sbagliata
-- [ ] Invalidazione della cache dopo ogni scrittura, sulle chiavi di `features/clans`
-- [ ] Allineare `ApiErrorDetail` al contratto (`path` e `message` opzionali)
+Chiusa l'11/08/2026, verificata anche **contro `:3001`** e non solo sui mock.
+
+**Tre principi, applicati ovunque:**
+
+1. **Il ruolo si deriva dai fatti del dato** — `leaderId`, `members`, `pending`,
+   `ownerId` — e le **regole** restano al backend. La UI non nasconde un'azione perché
+   sospetta che verrà rifiutata: la mostra, e rende leggibile il rifiuto. Chi è fuori
+   vede «chiedi di entrare» anche se è in cooldown, perché il cooldown il client non lo
+   conosce e un bottone assente non spiega niente.
+2. **Mutation pessimistiche, nessun optimistic update.** A successo si invalida, a
+   errore si mostra. Indovinare l'esito di regole che non si conoscono significa
+   mostrare per un istante uno stato che il backend sta per rifiutare.
+3. **Conferma a due passi solo dove serve**: espulsione, uscita, passaggio di
+   leadership. Invito, richiesta e risposta partono al click — nessuna delle tre è
+   irreversibile, e una domanda in più su un gesto che si ripete è solo un ostacolo.
+
+- [x] Creazione di un clan → `POST /clans` — `src/routes/_auth/clans/new.tsx`.
+      **Convive con `/clans` pubblica**: `_auth` è pathless e un segmento statico batte
+      uno parametrico, quindi `/clans/new` non finisce dentro `/clans/$clanId`. Il link
+      «Crea un clan» compare nell'elenco **solo con la sessione**
+- [x] Creazione di una squad nel clan → `POST /clans/{clanId}/squads`, con `game` e
+      `platform` da tendina sulle enum del contratto. Il form vive **nel dettaglio
+      clan** e solo per il proprietario (`profile.id === ownerId`): da chiunque altro, e
+      da anonimo, la sezione **non esiste** — non un form disabilitato
+- [x] Invito → `POST /squads/{squadId}/invite`, **per id incollato** (vedi la dipendenza
+      aperta: una ricerca utenti non c'è)
+- [x] Richiesta di ingresso → `POST /squads/{squadId}/request`
+- [x] Accettazione e rifiuto → `POST /squads/{squadId}/respond`. Chi può rispondere a
+      cosa lo dice il contratto: un invito l'invitato, una richiesta il leader
+- [x] Uscita → `.../leave`; espulsione → `.../kick`; passaggio di leadership →
+      `.../transfer-leadership`, con il nuovo leader scelto fra i membri.
+      **L'uscita è offerta a ogni membro, leader compreso**, ed è una deviazione
+      consapevole dalla lettera del piano: che un leader debba prima trasferire è una
+      regola del backend, e nasconderla lascerebbe senza strada anche il leader
+      **ultimo membro**, che uscendo scioglie la squad legittimamente
+- [x] **Errori di dominio a UI.** Il `409` di cooldown si legge come una **data**:
+      «Potrai entrare di nuovo dal 25 agosto 2026». Due cose scoperte contro il backend
+      vero e fissate in un test: il `message` del backend contiene la data in **ISO** —
+      che a schermo non deve comparire — e il `detail` **nomina `/playerId`**, quindi
+      senza precauzioni sarebbe finito sotto la casella dell'invito, perdendo la data.
+      Quando c'è una data, la data vince. Gli errori stanno **accanto all'azione**, mai
+      in cima alla pagina
+- [x] Invalidazione dopo ogni scrittura, sulle chiavi esistenti: crea clan →
+      `clanKeys.lists`; crea squad → `clanKeys.detail` (la lista squad è annidata lì
+      sotto e si rinfresca da sé); ogni azione di membership → **`squadKeys.detail` e
+      `clanKeys.detail`**, perché `membersCount` vive nella lista del clan e
+      l'annidamento non copre in quella direzione
+- [x] `ApiErrorDetail` allineato al contratto (`path` e `message` opzionali)
+- [x] **21 test nuovi** (78 in totale, da 57)
 - [ ] Visualizzazione dello storico di membership (nel backend è una serie di eventi
       append-only, non uno stato: la UI deve mostrarlo come una cronologia)
 - [ ] Distinzione visiva chiara tra identità (clan) e formazione (squad)
 - [ ] Ruoli dentro il clan: chi può invitare, chi può sciogliere — **da definire con il
       backend**
+
+**Verificato contro `:3001`** — e questo chiude il problema aperto dal task precedente,
+«`pending` non verificato con dati reali»: la richiesta di un secondo utente **compare**
+nella pagina del leader, con lo `username` risolto dal backend. Poi accettazione →
+`membersCount` da 1 a 2 nella lista pubblica del clan; uscita → di nuovo 1; rientro
+immediato → **`409` con `cooldownUntil`**, cioè il lock di 14 giorni che morde davvero.
+
+**Non consegnato, e perché:** lo scioglimento esplicito di una squad (il contratto non ha
+una rotta: si scioglie uscendo come ultimo membro), e la modifica o cancellazione di un
+clan — `PUT` e `DELETE /clans/{clanId}` esistono nel contratto ma non erano in questo
+task, e la cancellazione di un clan con squad dentro è una decisione di prodotto che
+nessuno ha preso.
 
 ---
 

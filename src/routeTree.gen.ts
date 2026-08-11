@@ -16,6 +16,7 @@ import { Route as RegisterRouteImport } from './routes/register';
 import { Route as AuthProfileRouteImport } from './routes/_auth/profile';
 import { Route as ClansIndexRouteImport } from './routes/clans/index';
 import { Route as ClansClanIdRouteImport } from './routes/clans/$clanId';
+import { Route as AuthClansNewRouteImport } from './routes/_auth/clans/new';
 import { Route as AuthSquadsSquadIdRouteImport } from './routes/_auth/squads/$squadId';
 
 const IndexRoute = IndexRouteImport.update({
@@ -52,6 +53,11 @@ const ClansClanIdRoute = ClansClanIdRouteImport.update({
   path: '/clans/$clanId',
   getParentRoute: () => rootRouteImport,
 } as any);
+const AuthClansNewRoute = AuthClansNewRouteImport.update({
+  id: '/clans/new',
+  path: '/clans/new',
+  getParentRoute: () => AuthRoute,
+} as any);
 const AuthSquadsSquadIdRoute = AuthSquadsSquadIdRouteImport.update({
   id: '/squads/$squadId',
   path: '/squads/$squadId',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AuthProfileRoute;
   '/clans/$clanId': typeof ClansClanIdRoute;
   '/clans/': typeof ClansIndexRoute;
+  '/clans/new': typeof AuthClansNewRoute;
   '/squads/$squadId': typeof AuthSquadsSquadIdRoute;
 }
 export interface FileRoutesByTo {
@@ -74,6 +81,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthProfileRoute;
   '/clans/$clanId': typeof ClansClanIdRoute;
   '/clans': typeof ClansIndexRoute;
+  '/clans/new': typeof AuthClansNewRoute;
   '/squads/$squadId': typeof AuthSquadsSquadIdRoute;
 }
 export interface FileRoutesById {
@@ -85,6 +93,7 @@ export interface FileRoutesById {
   '/_auth/profile': typeof AuthProfileRoute;
   '/clans/$clanId': typeof ClansClanIdRoute;
   '/clans/': typeof ClansIndexRoute;
+  '/_auth/clans/new': typeof AuthClansNewRoute;
   '/_auth/squads/$squadId': typeof AuthSquadsSquadIdRoute;
 }
 export interface FileRouteTypes {
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/clans/$clanId'
     | '/clans/'
+    | '/clans/new'
     | '/squads/$squadId';
   fileRoutesByTo: FileRoutesByTo;
   to:
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/clans/$clanId'
     | '/clans'
+    | '/clans/new'
     | '/squads/$squadId';
   id:
     | '__root__'
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '/_auth/profile'
     | '/clans/$clanId'
     | '/clans/'
+    | '/_auth/clans/new'
     | '/_auth/squads/$squadId';
   fileRoutesById: FileRoutesById;
 }
@@ -178,6 +190,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClansClanIdRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    '/_auth/clans/new': {
+      id: '/_auth/clans/new';
+      path: '/clans/new';
+      fullPath: '/clans/new';
+      preLoaderRoute: typeof AuthClansNewRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
     '/_auth/squads/$squadId': {
       id: '/_auth/squads/$squadId';
       path: '/squads/$squadId';
@@ -190,11 +209,13 @@ declare module '@tanstack/react-router' {
 
 interface AuthRouteChildren {
   AuthProfileRoute: typeof AuthProfileRoute;
+  AuthClansNewRoute: typeof AuthClansNewRoute;
   AuthSquadsSquadIdRoute: typeof AuthSquadsSquadIdRoute;
 }
 
 const AuthRouteChildren: AuthRouteChildren = {
   AuthProfileRoute: AuthProfileRoute,
+  AuthClansNewRoute: AuthClansNewRoute,
   AuthSquadsSquadIdRoute: AuthSquadsSquadIdRoute,
 };
 
