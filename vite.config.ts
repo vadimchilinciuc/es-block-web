@@ -7,11 +7,33 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/**
+ * Sotto Vitest il generatore del route tree **non gira**.
+ *
+ * È la chiusura del debito «flakiness dei test» registrato l'11/08: il plugin
+ * rigenera `src/routeTree.gen.ts` a ogni avvio, e con i worker in parallelo che
+ * lo importano nello stesso momento alcuni ne leggevano una versione a metà —
+ * il sintomo era un'app che non montava affatto, con `Unable to find` su
+ * intestazioni di pagine diverse, dieci-dodici test alla volta e mai gli stessi.
+ * Riprodotto in modo netto aggiungendo una rotta nuova in FE-M3b: rosso in
+ * parallelo, verde con `--poolOptions.threads.singleThread`.
+ *
+ * Toglierlo qui non toglie niente ai test: `routeTree.gen.ts` è **committato**,
+ * lo rigenerano `npm run typecheck`, `npm run build` e il dev server prima di
+ * ogni uso, e il file contiene solo import statici ordinari — nessun modulo
+ * virtuale che richieda il plugin a runtime. Un test che girasse su un route
+ * tree stantio fallirebbe, ed è il comportamento giusto: vuol dire che qualcuno
+ * ha aggiunto una rotta senza rigenerare.
+ */
+const isVitest = process.env['VITEST'] !== undefined;
+
 export default defineConfig({
   plugins: [
     // Deve precedere @vitejs/plugin-react: rigenera src/routeTree.gen.ts
     // a partire dai file in src/routes/.
-    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    ...(isVitest
+      ? []
+      : [tanstackRouter({ target: 'react', autoCodeSplitting: true })]),
     react(),
     tailwindcss(),
     VitePWA({

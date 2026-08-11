@@ -63,11 +63,61 @@ Quindi si normalizza **anche al punto d'uso**, nel componente. I valori ignoti r
 nell'URL — riscrivere l'indirizzo di chi arriva sarebbe peggio — ma non superano il
 confine verso l'API.
 
-## Ancora da fare — FE-M3b
+## Le scritture — FE-M3b
 
-Azioni del Creator e del leader (creare, aprire le iscrizioni, iscrivere una squad,
-ritirarsi, avviare, annullare), inserimento e correzione dei risultati, assegnazione degli
-arbitri, e lo **storico eventi** (`GET /tournaments/{id}/events`, l'unica rotta
-`tournaments` autenticata) — dove `payout_anomaly` va reso come **alert senza azioni**:
-la risoluzione è amministrativa, e un bottone accanto prometterebbe un rimedio che il
-frontend non ha.
+`mutations.ts`: le otto POST del contratto, tutte **pessimistiche**, più
+`useTournamentEvents`. `actions.tsx` ha i comandi del creatore e quelli di chi partecipa,
+`MatchActions.tsx` i risultati, `EventLog.tsx` la cronaca.
+
+**Chi può cosa, dai fatti del dato:**
+
+| Fatto                                        | Cosa abilita                                       |
+| -------------------------------------------- | -------------------------------------------------- |
+| `creatorId === profile.id`                   | gestione: apri iscrizioni, avvia, annulla, arbitri |
+| `refereeIds` **vuoto** e sei il creatore     | registrare e correggere i risultati                |
+| `refereeIds` ti contiene                     | registrare e correggere i risultati                |
+| sessione qualsiasi, torneo in `registration` | iscrivere e ritirare la propria squad              |
+| creatore **o** arbitro                       | leggere lo storico                                 |
+
+La riga più importante è la seconda: **assegnare il primo arbitro toglie al creatore** la
+possibilità di inserire risultati (`ADR-006` D8), e da quel momento riceve `403` anche sui
+propri tornei. È un fatto (`refereeIds.length`), non una regola indovinata, e la pagina lo
+dice **prima** — scoprirlo dopo, con un rifiuto sul proprio torneo, sarebbe incomprensibile.
+
+**Stati e comandi.** Uno stato in cui un'azione non può riuscire la fa **sparire**: `start`
+non compare su un torneo `draft`, `annulla` non compare su uno `completed`. Un comando che
+il backend rifiuterebbe _sempre_ è una promessa falsa. Ma dentro lo stato giusto l'azione si
+mostra e a decidere è il backend — è la differenza fra «impossibile» e «forse no».
+
+**Conferma a due passi** dove non si torna indietro o dove si muove denaro: avvio,
+annullamento, iscrizione a pagamento, ritiro, registrazione e correzione di un risultato.
+Aprire le iscrizioni no: non muove niente e si annulla annullando il torneo.
+
+**`matchRef` è `round-matchIndex`** (`^[0-9]{1,3}-[0-9]{1,3}$`), composto da `matchRefOf()`
+in un punto solo — è l'unico posto dove l'ordine dei due numeri si può sbagliare.
+Confermato sui dati veri: `POST .../matches/1-0/result`.
+
+## Due cose che il contratto non dice
+
+1. **Con quale squad ci si iscrive?** `register` vuole uno `squadId` e non esiste nessuna
+   rotta «le mie squad»: né un filtro su `/squads`, né un elenco dentro il profilo. Il
+   campo accetta l'id incollato e lo dice. Preferenza dichiarata al backend: una lettura
+   delle squad di cui si è leader, o l'embedding nel profilo.
+2. **Il ritiro rimborsa?** Il contratto **tace**. `ticket_refund` esiste fra i tipi di
+   `LedgerTransaction`, quindi il rimborso è un concetto del ledger, ma nessuna descrizione
+   lo lega a `withdraw` o a `cancel`. Le conferme quindi **non promettono e non negano**:
+   rimandano all'assistenza. Domanda aperta nel tracker.
+
+## `prizePool` su un torneo concluso vale `0`
+
+Non è un bug, ed è la risposta al dubbio lasciato aperto da FE-M3a: `prizePool` è la
+proiezione dell'**escrow**, e quando la finale si decide il backend paga e l'escrow si
+svuota. Verificato: montepremi 20 → `prize_payout` di 18 al vincitore, 2 di fee, `prizePool`
+a 0. La pagina non scrive «Montepremi: 0 token» sotto un torneo concluso — direbbe che non
+c'era niente in palio: scrive «Assegnato ai vincitori». L'importo esatto non è leggibile da
+qui (sta nell'evento `completed`, riservato) e non si inventa.
+
+## Ancora da fare
+
+Upload dello screenshot e vista Referee per le dispute (dipendono da **M5** del backend);
+calendario e aggiornamenti in tempo reale (il backend non ha né WebSocket né SSE).

@@ -17,10 +17,15 @@ punti — esattamente come `ADR-002` vuole che un cambio di contratto si manifes
 gli errori di dominio a schermo e il flusso verificato contro il backend vero. Le tre
 lacune del contratto aperte da FE-M2a sono chiuse tutte e tre: il dettaglio clan elenca
 le sue squad, le persone hanno un nome, e le pagine clan sono fuori dal gate.
-**Milestone attiva: FE-M3 — Tornei e bracket**, divisa in **FE-M3a** (lettura pubblica:
-elenco, dettaglio, tabellone — **chiusa**) e **FE-M3b** (azioni, non iniziata). FE-M3a
-lascia aperta una lacuna verso il backend: **i partecipanti di un torneo pubblico non
-hanno un nome**, solo l'id.
+**FE-M3 — Tornei e bracket è chiusa**: **FE-M3a** la lettura pubblica, **FE-M3b** tutte le
+azioni — creazione, iscrizione col pagamento, avvio, risultati, arbitri, storico — con un
+torneo vero portato dalla creazione al premio incassato contro `:3001`. Nasce qui il
+**mini-wallet** (`features/wallet/`), che FE-M4 erediterà. Chiusa anche la **flakiness dei
+test**, aperta dall'11/08.
+**Prossima milestone: FE-M4 — Economia, punti e leghe**, in bozza e già sbloccata dal
+contratto. Restano aperte verso il backend tre lacune della stessa famiglia — nessuna
+ricerca utenti, nessun elenco «le mie squad», nessun nome per i partecipanti di un torneo
+— e una domanda: **il ritiro rimborsa il biglietto?**
 L'invito all'installazione nella UI è uscito da FE-M1 → Backlog.
 
 **Regola:** si lavora su una milestone alla volta, e ogni componente nuovo deve chiudere
@@ -267,19 +272,23 @@ era un browser da aprire.
 - [x] Le chiamate all'API nei test sono **mockate**: nessun test che dipende da un
       backend acceso — `fetch` è sostituito con `vi.stubGlobal`, e il client e lo store
       sotto test sono quelli veri
-- [~] **Flakiness dei test, ora caratterizzata** (11/08). Vista prima una volta sola, si è
-  ripresentata aprendo FE-M2a ed è stata riprodotta: **10–16 test su 52**, sparsi su 8 file
-  su 12. Non è casuale — **compare solo quando `npm test` e `npm run build` stanno nella
-  stessa invocazione di shell**; in sei esecuzioni pulite di fila, senza build interleaved,
-  la suite è sempre 52/52. Il sintomo è che l'app non monta affatto (`Unable to find` sulle
-  intestazioni di pagine diverse), non che una singola asserzione sbaglia. Sospetto
-  principale: il plugin `tanstackRouter` rigenera `src/routeTree.gen.ts` sia sotto Vitest
-  sia sotto `vite build`, e le due rigenerazioni si pestano.
-  **Fatto:** `testTimeout` alzato a 20 s in `vite.config.ts`. **Non ha curato la
-  flakiness** — ha solo tolto di mezzo il messaggio fuorviante «Test timed out in 5000ms»,
-  facendo emergere l'errore vero. **Da chiudere:** togliere la rigenerazione del route tree
-  dalla configurazione di test, o serializzarla. Finché è aperta, un rosso che arriva da una
-  catena `test; build` va riprodotto da solo prima di crederci
+- [x] **Flakiness dei test: CHIUSA** l'11/08 durante FE-M3b, ed era il sospetto giusto.
+      Caratterizzata in FE-M2a (10–16 test su 52, sparsi, con l'app che non montava affatto) e
+      attribuita al plugin `tanstackRouter`, che rigenera `src/routeTree.gen.ts` a ogni avvio:
+      con i worker di Vitest in parallelo che lo importano nello stesso momento, alcuni ne
+      leggevano una versione **a metà**. Aggiungere una rotta nuova in FE-M3b l'ha resa netta e
+      riproducibile — **rosso stabile in parallelo, verde con
+      `--poolOptions.threads.singleThread`** — cioè finalmente misurabile invece che
+      intermittente.
+      **Fix:** il generatore **non gira sotto Vitest** (`process.env.VITEST` in
+      `vite.config.ts`). Non toglie niente ai test: `routeTree.gen.ts` è committato, lo
+      rigenerano `typecheck`, `build` e il dev server, e contiene solo import statici — nessun
+      modulo virtuale che richieda il plugin a runtime. Un test su un route tree stantio
+      fallisce, ed è il comportamento giusto: vuol dire che qualcuno ha aggiunto una rotta
+      senza rigenerare.
+      **Verificato:** tre esecuzioni consecutive 127/127, e anche la catena `test` → `build` →
+      `test` che era il trigger storico. Il `testTimeout` a 20 s resta: serviva a un altro
+      problema (messaggi di timeout fuorvianti) e non fa danno
 
 ---
 
@@ -518,10 +527,10 @@ nessuno ha preso.
 
 ---
 
-# FE-M3 — Tornei e bracket **(milestone attiva)**
+# FE-M3 — Tornei e bracket ✅
 
-Aperta l'11/08/2026 e divisa in due: **FE-M3a** è la lettura pubblica ed è **chiusa**,
-**FE-M3b** sono le azioni e non è iniziata. La divisione segue il confine del contratto:
+Aperta e chiusa l'11/08/2026, divisa in due: **FE-M3a** la lettura pubblica, **FE-M3b** le
+azioni. La divisione segue il confine del contratto:
 tutto ciò che si legge senza token sta in M3a, tutto ciò che richiede un ruolo in M3b.
 
 **Decisioni di prodotto già prese lato backend**, da non reinventare: le piattaforme
@@ -564,6 +573,16 @@ ammesse le sceglie il Creator (singola o cross), e la v1 fa **single elimination
       ri-esporta, così le pagine dei clan non cambiano un import
 - [x] **26 test nuovi** (105 in totale, da 79)
 
+**Verifica del tabellone su dati veri: fatta in FE-M3b.** Restava aperta perché nel db non
+c'era nessun torneo `in_progress` e il multi-round era provato solo su scenari sintetici.
+In FE-M3b è stato costruito un torneo vero a quattro squad su `:3001`, e il suo bracket —
+appena avviato, e con una semifinale decisa — è entrato come **fixture letterale** nei test
+del componente: due colonne, «Semifinali» e «Finale» derivate dalla distanza dalla fine, il
+turno corrente che resta il primo finché l'altra semifinale non è chiusa, il vincitore che
+compare già in finale con l'avversario «da definire». Quello che **non** è stato osservato
+con gli occhi su un browser è lo scorrimento fisico su un telefono: la logica di partenza è
+verificata sui dati che il browser riceverebbe, il gesto no.
+
 **Rinuncia dichiarata: niente linee di connessione fra le colonne del tabellone.**
 Disegnarle in SVG significa misurare le posizioni dopo il layout e ridisegnare a ogni
 scroll e ridimensionamento, per un'informazione che l'adiacenza e l'ordine già danno.
@@ -581,28 +600,67 @@ Si riapre con l'identità visiva, non prima.
       cui `Squad.members` ha ricevuto `username`. È il difetto più visibile di una pagina
       nata per essere condivisa: un tabellone di codici esadecimali non si manda a nessuno
 
-## FE-M3b — Azioni _(non iniziata)_
+## FE-M3b — Azioni ✅
 
-- [ ] Creazione di un torneo (Creator o Admin) → `POST /tournaments`, con `ticketPrice` e
-      `prizeScheme` decisi qui e immutabili dall'apertura delle iscrizioni
-- [ ] Apertura delle iscrizioni → `.../open-registration`; annullamento → `.../cancel`
-- [ ] **Iscrizione di una squad** → `.../register`, **solo il leader**, con il costo del
-      biglietto mostrato **prima** di confermare; ritiro → `.../withdraw`
-- [ ] Avvio → `.../start`: è il momento in cui il tabellone nasce
-- [ ] Inserimento e correzione del risultato → `.../matches/{matchRef}/result` e
-      `.../correct`; assegnazione arbitri → `.../assign-referee`. Finché `refereeIds` è
-      vuoto i risultati li mette il creatore, dal primo arbitro solo gli arbitri
-      (`ADR-006` D8): è un ruolo **derivabile dai fatti del dato**, come in FE-M2b
-- [ ] **Storico eventi** → `GET /tournaments/{id}/events`, l'unica rotta `tournaments`
-      autenticata. **`payout_anomaly`** è **riservato** (Creator, Referee, Admin) e si
-      risolve per via **amministrativa**: va reso come **alert senza azioni** — dire che
-      qualcosa nel pagamento non torna e che se ne sta occupando qualcuno. Un bottone
-      accanto prometterebbe un rimedio che il frontend non ha
+Chiusa l'11/08/2026, verificata **contro `:3001` in due atti**: un torneo a pagamento
+creato, aperto, riempito, avviato e portato a conclusione con il premio incassato davvero.
+
+- [x] Creazione di un torneo → `POST /tournaments` —
+      `src/routes/_auth/tournaments/new.tsx`, con `allowedPlatforms` a multi-selezione e
+      le etichette comprensibili di M3a. `/tournaments/new` convive con
+      `/tournaments/$tournamentId`: `_auth` è pathless e il segmento statico vince
+- [x] Apertura delle iscrizioni (un click: non muove denaro e si annulla annullando il
+      torneo) e annullamento (conferma a due passi)
+- [x] **Iscrizione** → `.../register`, con **prezzo e saldo insieme** nella conferma. Il
+      bottone **non** si disabilita se il saldo sembra insufficiente: a decidere è il
+      backend, e un conto fatto qui può essere vecchio di un minuto. Ritiro →
+      `.../withdraw`, con conferma
+- [x] **Il `409` di fondi insufficienti dice quanto manca**: «ti mancano 15 token:
+      l'iscrizione ne costa 25 e il tuo saldo è 10», calcolato sui numeri del backend
+      (`details[].balance`). Parente stretto del cooldown-con-data di FE-M2b
+- [x] Avvio → `.../start`, conferma a due passi: genera il tabellone e non si torna indietro
+- [x] Risultato e correzione → `.../matches/{matchRef}/result` e `.../correct`, con
+      **`matchRef` = `round-matchIndex`** (verificato: `1-0`). Testi di conferma distinti.
+      Le azioni stanno **sotto** il tabellone: `Bracket` resta puro
+- [x] Assegnazione arbitri → `.../assign-referee`. **Dal primo arbitro il creatore non
+      registra più** e riceve `403` anche sui propri tornei: il comando sparisce, ed è un
+      fatto (`refereeIds.length`), non una regola indovinata. La conseguenza è scritta nel
+      form, prima di assegnare
+- [x] **Storico eventi** con etichette italiane; **`payout_anomaly`** reso come alert in
+      tono `danger` **senza azioni**. Visibile solo a creatore e arbitri, e il `403` resta
+      gestito con un messaggio sobrio — la deduzione è del client, il backend è l'unico a
+      decidere (un Admin, per esempio, il client non lo riconosce)
+- [x] **Mini-wallet** (`features/wallet/`): `useWallet`, `<Balance />`, e il saldo riletto
+      dopo iscrizione, ritiro e annullamento. Nessuna pagina wallet: è FE-M4
+- [x] **22 test nuovi** (127 in totale, da 105)
 - [ ] Upload dello screenshot e vista Referee per le dispute: dipendono da **M5** del
       backend. La proposta dell'AI si mostra **sempre** come proposta, mai come esito
       (`PROJECT_CONTEXT.md` §5, confine 7)
 - [ ] Calendario e stato in tempo reale — `[?]` polling o push: **il backend non ha né
       WebSocket né SSE**
+
+### Due cose che il contratto non dice — aperte verso il backend
+
+- [ ] **Con quale squad ci si iscrive?** `register` vuole uno `squadId` e non esiste
+      nessuna rotta «le mie squad»: né un filtro su `/squads`, né un elenco nel profilo.
+      Il campo accetta l'id incollato e lo dichiara. **Preferenza**: una lettura delle
+      squad di cui si è leader, o l'embedding nel profilo. È la stessa famiglia della
+      ricerca utenti mancante per invitare e per assegnare un arbitro
+- [ ] **Il ritiro rimborsa il biglietto?** Il contratto **tace**: `ticket_refund` esiste
+      fra i tipi di `LedgerTransaction`, quindi il rimborso è un concetto del ledger, ma
+      nessuna descrizione lo lega a `withdraw` o a `cancel`. Le conferme quindi **non
+      promettono e non negano** — rimandano all'assistenza. Da chiudere con una riga di
+      descrizione nel contratto, in un senso o nell'altro
+
+### `prizePool` su un torneo concluso: risposta
+
+La domanda aperta in FE-M3a («montepremi 0 su un torneo completato con biglietto da 25»)
+**non era un bug**: `prizePool` è la proiezione dell'**escrow**, e quando la finale si
+decide il backend paga e l'escrow si svuota. Verificato: montepremi 20 → `prize_payout` di
+**18** al vincitore, **2** di fee alla piattaforma, `prizePool` a `0`. La pagina non scrive
+più «Montepremi: 0 token» sotto un torneo concluso — direbbe che non c'era niente in palio:
+scrive «Assegnato ai vincitori». L'importo esatto sta nell'evento `completed`, che è
+riservato, e non si inventa.
 
 ---
 

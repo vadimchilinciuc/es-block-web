@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { FormAlert } from '@/components/FormAlert';
 import { Pagination } from '@/components/Pagination';
 import { Select } from '@/components/Select';
+import { useSessionState } from '@/features/auth/queries';
 import { GAME_LABELS, GAMES } from '@/features/clans/queries';
 import type { Game } from '@/features/clans/queries';
 import {
@@ -181,7 +182,10 @@ function Layout({
 }) {
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-10">
-      <h1 className="text-2xl font-bold tracking-tight">Tornei</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">Tornei</h1>
+        <CreateTournamentLink />
+      </div>
 
       {/* I due soli filtri che il contratto accetta. Applicazione immediata:
           un bottone «filtra» aggiungerebbe un passo a una scelta che si legge
@@ -225,6 +229,26 @@ function Layout({
 
       {children}
     </section>
+  );
+}
+
+/**
+ * Come per i clan: il comando compare solo a chi ha una sessione. Chi crea un
+ * torneo dev'essere Creator o Admin, ma quello lo decide il backend con un
+ * `403` — qui si sa soltanto se c'è qualcuno, e portare al login chi stava
+ * guardando una vetrina sarebbe un vicolo cieco travestito da invito.
+ */
+function CreateTournamentLink() {
+  const sessionState = useSessionState();
+  if (sessionState !== 'authenticated') return null;
+
+  return (
+    <Link
+      to="/tournaments/new"
+      className="inline-flex min-h-11 items-center rounded-md bg-brand px-4 font-medium text-brand-contrast"
+    >
+      Crea un torneo
+    </Link>
   );
 }
 

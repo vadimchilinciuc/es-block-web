@@ -20,6 +20,7 @@ import { Route as TournamentsIndexRouteImport } from './routes/tournaments/index
 import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments/$tournamentId';
 import { Route as AuthClansNewRouteImport } from './routes/_auth/clans/new';
 import { Route as AuthSquadsSquadIdRouteImport } from './routes/_auth/squads/$squadId';
+import { Route as AuthTournamentsNewRouteImport } from './routes/_auth/tournaments/new';
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -75,6 +76,11 @@ const AuthSquadsSquadIdRoute = AuthSquadsSquadIdRouteImport.update({
   path: '/squads/$squadId',
   getParentRoute: () => AuthRoute,
 } as any);
+const AuthTournamentsNewRoute = AuthTournamentsNewRouteImport.update({
+  id: '/tournaments/new',
+  path: '/tournaments/new',
+  getParentRoute: () => AuthRoute,
+} as any);
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute;
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/tournaments/': typeof TournamentsIndexRoute;
   '/clans/new': typeof AuthClansNewRoute;
   '/squads/$squadId': typeof AuthSquadsSquadIdRoute;
+  '/tournaments/new': typeof AuthTournamentsNewRoute;
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute;
@@ -99,6 +106,7 @@ export interface FileRoutesByTo {
   '/tournaments': typeof TournamentsIndexRoute;
   '/clans/new': typeof AuthClansNewRoute;
   '/squads/$squadId': typeof AuthSquadsSquadIdRoute;
+  '/tournaments/new': typeof AuthTournamentsNewRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -113,6 +121,7 @@ export interface FileRoutesById {
   '/tournaments/': typeof TournamentsIndexRoute;
   '/_auth/clans/new': typeof AuthClansNewRoute;
   '/_auth/squads/$squadId': typeof AuthSquadsSquadIdRoute;
+  '/_auth/tournaments/new': typeof AuthTournamentsNewRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -126,7 +135,8 @@ export interface FileRouteTypes {
     | '/clans/'
     | '/tournaments/'
     | '/clans/new'
-    | '/squads/$squadId';
+    | '/squads/$squadId'
+    | '/tournaments/new';
   fileRoutesByTo: FileRoutesByTo;
   to:
     | '/'
@@ -138,7 +148,8 @@ export interface FileRouteTypes {
     | '/clans'
     | '/tournaments'
     | '/clans/new'
-    | '/squads/$squadId';
+    | '/squads/$squadId'
+    | '/tournaments/new';
   id:
     | '__root__'
     | '/'
@@ -151,7 +162,8 @@ export interface FileRouteTypes {
     | '/clans/'
     | '/tournaments/'
     | '/_auth/clans/new'
-    | '/_auth/squads/$squadId';
+    | '/_auth/squads/$squadId'
+    | '/_auth/tournaments/new';
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -244,6 +256,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSquadsSquadIdRouteImport;
       parentRoute: typeof AuthRoute;
     };
+    '/_auth/tournaments/new': {
+      id: '/_auth/tournaments/new';
+      path: '/tournaments/new';
+      fullPath: '/tournaments/new';
+      preLoaderRoute: typeof AuthTournamentsNewRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
   }
 }
 
@@ -251,12 +270,14 @@ interface AuthRouteChildren {
   AuthProfileRoute: typeof AuthProfileRoute;
   AuthClansNewRoute: typeof AuthClansNewRoute;
   AuthSquadsSquadIdRoute: typeof AuthSquadsSquadIdRoute;
+  AuthTournamentsNewRoute: typeof AuthTournamentsNewRoute;
 }
 
 const AuthRouteChildren: AuthRouteChildren = {
   AuthProfileRoute: AuthProfileRoute,
   AuthClansNewRoute: AuthClansNewRoute,
   AuthSquadsSquadIdRoute: AuthSquadsSquadIdRoute,
+  AuthTournamentsNewRoute: AuthTournamentsNewRoute,
 };
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren);

@@ -192,6 +192,114 @@ describe('slot ancora ignoti', () => {
   });
 });
 
+/**
+ * Il tabellone **vero**, non uno inventato.
+ *
+ * Questi nodi sono la risposta letterale di `POST /tournaments/{id}/start` e di
+ * `POST .../matches/1-0/result` su `:3001` durante la verifica di FE-M3b —
+ * torneo «Coppa Bracket M3b», quattro squad su warzone. Chiude la voce rimasta
+ * aperta da FE-M3a: «lo scorrimento iniziale su un tabellone vero resta da
+ * vedere». Non con gli occhi su un browser, ma sui dati che il browser
+ * riceverebbe, che è la parte verificabile qui.
+ */
+const REALE_APPENA_AVVIATO: BracketNode[] = [
+  {
+    round: 1,
+    matchIndex: 0,
+    status: 'ready',
+    squadA: '6a7b280cf8bda940b7f73d11',
+    squadB: '6a7b280cf8bda940b7f73d1e'
+  },
+  {
+    round: 1,
+    matchIndex: 1,
+    status: 'ready',
+    squadA: '6a7b280cf8bda940b7f73d2b',
+    squadB: '6a7b280cf8bda940b7f73d04'
+  },
+  { round: 2, matchIndex: 0, status: 'pending' }
+];
+
+const REALE_UNA_SEMIFINALE_DECISA: BracketNode[] = [
+  {
+    round: 1,
+    matchIndex: 0,
+    status: 'completed',
+    squadA: '6a7b280cf8bda940b7f73d11',
+    squadB: '6a7b280cf8bda940b7f73d1e',
+    winner: '6a7b280cf8bda940b7f73d11'
+  },
+  {
+    round: 1,
+    matchIndex: 1,
+    status: 'ready',
+    squadA: '6a7b280cf8bda940b7f73d2b',
+    squadB: '6a7b280cf8bda940b7f73d04'
+  },
+  {
+    round: 2,
+    matchIndex: 0,
+    status: 'pending',
+    squadA: '6a7b280cf8bda940b7f73d11'
+  }
+];
+
+describe('tabellone reale, sceso da :3001', () => {
+  test('appena avviato: due colonne, e si parte dalle semifinali', () => {
+    // Arrange
+    render(<Bracket nodes={REALE_APPENA_AVVIATO} />);
+
+    // Assert — i nomi dei turni vengono dalla distanza dalla fine
+    expect(
+      screen.getByRole('heading', { name: 'Semifinali' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Finale' })).toBeInTheDocument();
+
+    // Nessun match del primo turno è finito: si parte da lì
+    expect(screen.getByRole('list', { name: 'Tabellone' })).toHaveAttribute(
+      'data-current-round',
+      '1'
+    );
+    expect(column('Semifinali')).toHaveAttribute('aria-current', 'step');
+  });
+
+  test('una semifinale decisa: si resta sul turno che deve ancora finire', () => {
+    // Arrange — è il caso in cui un tabellone «a metà» potrebbe far partire
+    // dalla colonna sbagliata
+    render(<Bracket nodes={REALE_UNA_SEMIFINALE_DECISA} />);
+
+    // Assert — l'altra semifinale è ancora da giocare: il turno corrente è 1
+    expect(screen.getByRole('list', { name: 'Tabellone' })).toHaveAttribute(
+      'data-current-round',
+      '1'
+    );
+
+    // …il vincitore della prima è marcato e annunciato…
+    const semifinali = column('Semifinali');
+    const vincitore = within(semifinali).getByTitle('6a7b280cf8bda940b7f73d11');
+    expect(within(vincitore).getByText('vincitore')).toBeInTheDocument();
+
+    // …ed è già passato in finale, dove l'avversario non si sa ancora
+    const finale = column('Finale');
+    expect(
+      within(finale).getByTitle('6a7b280cf8bda940b7f73d11')
+    ).toBeInTheDocument();
+    expect(within(finale).getByText('Da definire')).toBeInTheDocument();
+  });
+
+  test('il contenitore scorre in orizzontale: è così che sta su un telefono', () => {
+    // Arrange
+    render(<Bracket nodes={REALE_APPENA_AVVIATO} />);
+
+    // Assert — lo scorrimento e lo snap non sono decorazione: sono il modo in
+    // cui due colonne da 16rem stanno in uno schermo da 360px
+    const scroller = screen.getByRole('list', { name: 'Tabellone' });
+    expect(scroller.className).toContain('overflow-x-auto');
+    expect(scroller.className).toContain('snap-x');
+    expect(within(scroller).getAllByRole('listitem').length).toBeGreaterThan(0);
+  });
+});
+
 describe('struttura', () => {
   test('colonne e incontri sono liste annidate, navigabili', () => {
     // Arrange

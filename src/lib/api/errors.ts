@@ -22,6 +22,12 @@ export interface ApiErrorDetail {
    * (`ErrorResponse.details[].cooldownUntil`), e non in un campo a sé.
    */
   cooldownUntil?: string;
+  /**
+   * Solo sul `409` di fondi insufficienti: il saldo attuale di chi ha chiesto.
+   * Come `cooldownUntil`, è il dato che rende il rifiuto azionabile invece che
+   * solo leggibile — «ti mancano N token» invece di «operazione non riuscita».
+   */
+  balance?: number;
 }
 
 /** Il corpo di una risposta di errore, come lo produce il backend. */

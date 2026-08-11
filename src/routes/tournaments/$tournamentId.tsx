@@ -4,8 +4,15 @@ import type { ReactNode } from 'react';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { FormAlert } from '@/components/FormAlert';
+import { useCurrentUserId } from '@/features/auth/queries';
 import { GAME_LABELS } from '@/features/clans/queries';
 import { Bracket } from '@/features/tournaments/Bracket';
+import {
+  CreatorActions,
+  ParticipationActions
+} from '@/features/tournaments/actions';
+import { EventLog } from '@/features/tournaments/EventLog';
+import { MatchActions } from '@/features/tournaments/MatchActions';
 import {
   PRIZE_SCHEME_LABELS,
   STATUS_LABELS,
@@ -73,6 +80,25 @@ function TournamentDetailPage() {
 function TournamentDetail({ tournament }: { tournament: Tournament }) {
   const iscritti = tournament.participants.length;
 
+  // Chi sto guardando, e cosa mi autorizzano **i fatti del dato**. Su una
+  // pagina pubblica la sessione va chiesta esplicitamente: `useCurrentUserId`
+  // se ne occupa (il buco chiuso in FE-M2b), e da anonimo resta `undefined`,
+  // che qui significa «nessun comando».
+  const me = useCurrentUserId();
+  const isCreator = me !== undefined && me === tournament.creatorId;
+  const isReferee = me !== undefined && tournament.refereeIds.includes(me);
+
+  /**
+   * Chi inserisce i risultati: gli **arbitri** se ce n'è almeno uno, altrimenti
+   * il **creatore** (`ADR-006` D8). Non è una regola indovinata — è
+   * `refereeIds`, un campo che la risposta porta: dal primo arbitro assegnato
+   * il creatore riceve `403` anche sui propri tornei, e continuare a mostrargli
+   * i comandi sarebbe una promessa falsa.
+   */
+  const canRecordResults =
+    tournament.status === 'in_progress' &&
+    (tournament.refereeIds.length === 0 ? isCreator : isReferee);
+
   return (
     <Layout title={tournament.name}>
       <div className="flex flex-wrap items-center gap-2">
@@ -92,7 +118,7 @@ function TournamentDetail({ tournament }: { tournament: Tournament }) {
           label="Iscrizione"
           value={ticketPriceLabel(tournament.ticketPrice)}
         />
-        <Row label="Montepremi" value={`${tournament.prizePool} token`} />
+        <Row label="Montepremi" value={prizePoolLabel(tournament)} />
         {/* Lo schema a parole: `split_70_30` non dice niente a chi legge. */}
         <Row
           label="Premi"
@@ -132,9 +158,48 @@ function TournamentDetail({ tournament }: { tournament: Tournament }) {
         )}
       </Section>
 
+      {/* Le azioni sui match stanno **sotto** il tabellone, non dentro:
+          `Bracket` resta puro, e comandi infilati in colonne che già scorrono
+          in orizzontale sarebbero illeggibili su un telefono. */}
+      {canRecordResults && <MatchActions tournament={tournament} />}
+
+      {isCreator && <CreatorActions tournament={tournament} />}
+
+      {/* Iscriversi ha senso solo mentre le iscrizioni sono aperte: fuori da
+          quello stato il backend rifiuterebbe sempre, e un comando che non può
+          riuscire è una promessa falsa. */}
+      {me !== undefined && tournament.status === 'registration' && (
+        <ParticipationActions tournament={tournament} />
+      )}
+
+      {/* Riservato a chi organizza e a chi arbitra: la deduzione è del client,
+          e il `403` del backend resta gestito dentro il componente. */}
+      {(isCreator || isReferee) && <EventLog tournamentId={tournament.id} />}
+
       <BackToList />
     </Layout>
   );
+}
+
+/**
+ * Il montepremi, con un caso che i dati veri hanno smascherato.
+ *
+ * `prizePool` è la **proiezione dell'escrow** del torneo, non il premio in
+ * palio: quando la finale si decide il backend paga i vincitori e l'escrow si
+ * svuota, quindi su un torneo `completed` vale **`0`** — verificato su `:3001`,
+ * dove un montepremi da 20 token è diventato `prizePool: 0` con un
+ * `prize_payout` di 18 al vincitore e 2 di fee.
+ *
+ * Scrivere «Montepremi: 0 token» sotto un torneo concluso direbbe che non c'era
+ * niente in palio, che è il contrario di quello che è successo. L'importo
+ * distribuito non è leggibile da qui — sta nell'evento `completed`, che è
+ * riservato — quindi non lo si inventa: si dice che è stato assegnato.
+ */
+function prizePoolLabel(tournament: Tournament): string {
+  if (tournament.status === 'completed' && tournament.ticketPrice > 0) {
+    return 'Assegnato ai vincitori';
+  }
+  return `${tournament.prizePool} token`;
 }
 
 function errorMessageFor(status: number | undefined, error: unknown): string {

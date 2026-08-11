@@ -58,7 +58,11 @@ export const tournamentKeys = {
       { page, limit, status: filters.status, game: filters.game }
     ] as const,
   detail: (tournamentId: string) =>
-    ['tournaments', 'detail', tournamentId] as const
+    ['tournaments', 'detail', tournamentId] as const,
+  // Annidata sotto il torneo: invalidare il torneo rinfresca anche la sua
+  // cronaca, che è quasi sempre ciò che si vuole dopo un'azione.
+  events: (tournamentId: string, page: number, limit: number) =>
+    ['tournaments', 'detail', tournamentId, 'events', { page, limit }] as const
 };
 
 /**
@@ -131,6 +135,36 @@ export const STATUS_LABELS: Record<TournamentStatus, string> = {
 export const TOURNAMENT_STATUSES = Object.keys(
   STATUS_LABELS
 ) as TournamentStatus[];
+
+/**
+ * Gli eventi dello storico, a parole. `Record` sull'unione come gli stati:
+ * un tipo nuovo nel contratto rompe il typecheck invece di comparire grezzo
+ * dentro una cronaca che qualcuno legge per decidere su una contestazione.
+ */
+export type TournamentEventType =
+  components['schemas']['TournamentEvent']['type'];
+
+export const EVENT_LABELS: Record<TournamentEventType, string> = {
+  created: 'Torneo creato',
+  registration_opened: 'Iscrizioni aperte',
+  squad_registered: 'Squad iscritta',
+  squad_withdrawn: 'Squad ritirata',
+  referee_assigned: 'Arbitro assegnato',
+  started: 'Torneo avviato',
+  match_result_recorded: 'Risultato registrato',
+  match_result_corrected: 'Risultato corretto',
+  completed: 'Torneo concluso',
+  payout_anomaly: 'Anomalia nel pagamento',
+  cancelled: 'Torneo annullato'
+};
+
+/**
+ * L'unico evento che non è cronaca ma **allarme**: una discrepanza sul
+ * montepremi, che solo un Admin può sanare (`ADR-007` D3). Si rende in tono
+ * `danger` e **senza azioni** — un bottone accanto prometterebbe un rimedio che
+ * il frontend non ha.
+ */
+export const PAYOUT_ANOMALY: TournamentEventType = 'payout_anomaly';
 
 /** Come si divide il montepremi, detto a parole invece che con un enum. */
 export const PRIZE_SCHEME_LABELS: Record<PrizeScheme, string> = {
