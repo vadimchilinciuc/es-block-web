@@ -5,9 +5,11 @@
 propria; DevTools conferma il criterio 1 di `ADR-003` (solo il refresh token è persistito).
 Nello stesso giorno il contratto è stato **rigenerato dopo M3-B** del backend: entrano le
 rotte e i tipi dei tornei, e `Squad` acquista `platform`.
-**Milestone attiva:** nessuna — FE-M1 completata l'11/08/2026. FE-M2 resta una bozza, ma
-**non è più bloccata**: la sua unica dipendenza dichiarata (lo schema `Squad`) è chiusa.
-L'invito all'installazione nella UI è uscito dalla milestone → Backlog.
+**Milestone attiva: FE-M2 — Clan e Squad**, aperta l'11/08/2026 e divisa in **FE-M2a**
+(lettura, **chiusa**) e **FE-M2b** (scrittura, non iniziata). FE-M2a è consegnata sotto il
+gate e senza la sezione «squad del clan»: tre lacune del contratto, aperte verso il
+backend, sono elencate nella milestone.
+L'invito all'installazione nella UI è uscito da FE-M1 → Backlog.
 
 **Regola:** si lavora su una milestone alla volta, e ogni componente nuovo deve chiudere
 una voce esplicita della checklist. Dopo ogni blocco completato, questo file si aggiorna.
@@ -253,9 +255,19 @@ era un browser da aprire.
 - [x] Le chiamate all'API nei test sono **mockate**: nessun test che dipende da un
       backend acceso — `fetch` è sostituito con `vi.stubGlobal`, e il client e lo store
       sotto test sono quelli veri
-- [~] **Flakiness osservata una volta** (11/08, 6 test su 5 file, mai ripresentata in sei
-  run): ipotesi timeout jsdom sotto carico su Windows; se si ripresenta, alzare
-  `testTimeout` di Vitest o rivedere i `waitFor` lunghi — **non** rieseguire finché passa
+- [~] **Flakiness dei test, ora caratterizzata** (11/08). Vista prima una volta sola, si è
+  ripresentata aprendo FE-M2a ed è stata riprodotta: **10–16 test su 52**, sparsi su 8 file
+  su 12. Non è casuale — **compare solo quando `npm test` e `npm run build` stanno nella
+  stessa invocazione di shell**; in sei esecuzioni pulite di fila, senza build interleaved,
+  la suite è sempre 52/52. Il sintomo è che l'app non monta affatto (`Unable to find` sulle
+  intestazioni di pagine diverse), non che una singola asserzione sbaglia. Sospetto
+  principale: il plugin `tanstackRouter` rigenera `src/routeTree.gen.ts` sia sotto Vitest
+  sia sotto `vite build`, e le due rigenerazioni si pestano.
+  **Fatto:** `testTimeout` alzato a 20 s in `vite.config.ts`. **Non ha curato la
+  flakiness** — ha solo tolto di mezzo il messaggio fuorviante «Test timed out in 5000ms»,
+  facendo emergere l'errore vero. **Da chiudere:** togliere la rigenerazione del route tree
+  dalla configurazione di test, o serializzarla. Finché è aperta, un rosso che arriva da una
+  catena `test; build` va riprodotto da solo prima di crederci
 
 ---
 
@@ -285,33 +297,131 @@ idee: sono cose che qualcuno ha già deciso di non fare adesso.
 
 ---
 
-# FE-M2 — Clan e Squad _(bozza)_
+# FE-M2 — Clan e Squad **(milestone attiva)**
 
-`[?]` **Bozza.** Il contratto però **esiste già** nello schema generato: `clans`,
-`clans/{clanId}`, `clans/{clanId}/squads`, `squads/{squadId}` e le azioni di squad
-(`invite`, `request`, `respond`, `leave`, `kick`, `transfer-leadership`,
-`cooldown-reset`), con i tipi `Clan`, `ClanPage`, `Squad`, `MembershipEvent`.
+**Obiettivo in una riga:** un utente trova un clan, ne apre la scheda, guarda una squad
+con la sua formazione e le richieste in attesa, e — con FE-M2b — entra, invita, esce.
 
-**Il blocco dichiarato non c'è più.** L'unica dipendenza esplicita di questa bozza era
-«lo schema `Squad` cambierà con M3»: con la rigenerazione dell'11/08/2026 il cambio è
-arrivato ed è nel contratto committato. FE-M2 è **apribile**. Resta `[?]` perché non
-l'abbiamo aperta, non perché manchi qualcosa a monte.
+Aperta l'11/08/2026, divisa in due: **FE-M2a** è la lettura ed è chiusa, **FE-M2b** è la
+scrittura e non è iniziata. La divisione non è di comodo: la lettura si è potuta chiudere
+contro il contratto che c'è, la scrittura ha bisogno di decisioni che non sono state
+prese.
 
-- [?] Creazione di un clan, invito e accettazione di membri
-- [?] Creazione di una squad per gioco all'interno di un clan
-- [?] Visualizzazione dello storico di membership (nel backend è una serie di eventi
-  append-only, non uno stato: la UI deve mostrarlo come una cronologia)
-- [?] **Lock anti-mercenari di 14 giorni**: spiegato **prima** che l'utente tenti il
-  cambio, con la data in cui scade. Un errore che arriva dopo il tentativo è
-  un'esperienza sbagliata
-- [?] Distinzione visiva chiara tra identità (clan) e formazione (squad)
-- [?] Ruoli dentro il clan: chi può invitare, chi può sciogliere — **da definire con il
-  backend**
-- [?] **Squad mono-piattaforma**, con un campo `platform` — **la dipendenza è chiusa**:
-  con la rigenerazione post-M3-B lo schema `Squad` porta un `platform` obbligatorio
-  (`PC` | `Xbox` | `PlayStation`), e lo stesso campo è obbligatorio nel corpo di
-  `POST /clans/{clanId}/squads`. Lo schema è definitivo nel contratto: la UI delle squad
-  nasce con la piattaforma come attributo strutturale, non come filtro aggiunto dopo
+## Principi ratificati (valgono per M2a e M2b)
+
+- **La UI mostra le regole di dominio, non le replica.** Chi può entrare, chi può
+  invitare, se un cooldown è scaduto: decide il backend. Il client non ricalcola un
+  `canJoin` in locale — al massimo spiega **prima** ciò che il backend rifiuterà **dopo**,
+  che è un'altra cosa. Una regola duplicata a schermo diverge il giorno che cambia da una
+  parte sola, e diverge in silenzio.
+- **Piattaforma: filtro suggerito, mai vincolo client.** È un attributo strutturale della
+  squad (`ADR-006` D5) e decide l'eligibilità ai tornei, ma non è il frontend a impedire
+  un'azione per piattaforma.
+
+## Limite noto, dichiarato
+
+**Niente real-time.** I `pending` — inviti e richieste — si aggiornano al refetch, non da
+soli: il backend non ha né WebSocket né SSE. Una richiesta arrivata mentre la pagina è
+aperta si vede al giro dopo. Va detto nel disegno di FE-M2b, non scoperto dall'utente.
+
+## Dipendenze aperte verso il backend
+
+Tre cose che il contratto **non** offre, trovate aprendo FE-M2a e girate al backend:
+
+- [ ] **Le squad di un clan non sono ottenibili.** `GET /clans/{clanId}/squads` non
+      esiste (il percorso ha solo la `POST`), `Clan` non le contiene, e l'unica lettura è
+      `GET /squads/{squadId}`, per id singolo — id che nessuna rotta fornisce. **È il
+      centro mancante della lettura di FE-M2**: il dettaglio clan è consegnato senza le
+      sue squad. Preferenza dichiarata: una `GET /clans/{clanId}/squads`, anche non
+      paginata
+- [ ] **Gli id di profilo non si risolvono in nomi.** `ownerId`, `leaderId`, `members[]`,
+      `pending[].playerId` sono id; `/profile` è il profilo di chi ha il token e non
+      esiste una lettura per id. Le pagine mostrano gli id — corretto, ma povero
+- [ ] **Visibilità di elenco e dettaglio clan: decisione di prodotto, non presa.** Tutta
+      l'API sta sotto la `security` globale; le uniche cinque rotte pubbliche sono le tre
+      di auth e le due GET dei tornei. Per il GTM a link condivisibili (`ADR-001`) la
+      preferenza FE è renderle pubbliche con `security: []`; il dettaglio squad resta
+      protetto, perché `members` e `pending` sono dati di persone. **Nel frattempo tutto
+      sta sotto il gate**, e il rientro costa poco: `_auth` è un layout pathless, quindi
+      spostare i file di rotta **non cambia gli URL**
+- [ ] **`ApiErrorDetail` è più stretto del contratto**: qui `path` e `message` sono
+      obbligatori, nello spec sono entrambi opzionali. Non ha ancora fatto danni perché
+      un `path` assente semplicemente non combacia con nessun campo. **Da allineare in
+      FE-M2b**, insieme agli errori di dominio
+
+---
+
+## FE-M2a — Lettura di clan e squad ✅
+
+Chiusa l'11/08/2026. Tutto sotto `_auth/` per necessità del contratto, non per scelta.
+
+- [x] **Elenco dei clan** paginato → `GET /clans` — `src/routes/_auth/clans/index.tsx`.
+      Nessuna casella di ricerca: il contratto accetta **solo** `page` e `limit`, e una
+      ricerca che filtrasse la sola pagina corrente sarebbe una bugia
+- [x] **Paginazione nella URL**, non in uno stato locale: `/clans?page=3` è linkabile e
+      sopravvive al ricaricamento. `validateSearch` **normalizza prima di chiamare**
+      (intero ≥ 1, altrimenti 1) — il contratto risponde `400` a `page` fuori intervallo
+      invece di correggerlo (`API_CONVENTIONS.md` §2), e un indirizzo scritto a mano non
+      deve produrre un errore a schermo. Test: `?page=0` → richiesta con `page=1`
+- [x] Oltre l'ultima pagina si offre **il rientro alla prima**, non un errore grezzo
+- [x] `src/components/Pagination.tsx` riusabile: precedente/successiva, «Pagina X di Y»,
+      bordi **disabilitati** (non nascosti: un controllo che sparisce sposta gli altri
+      sotto il dito), bersagli `min-h-11`, `aria-live` sull'indicatore
+- [x] `keepPreviousData` sul cambio pagina: la lista non lampeggia
+- [x] Stato vuoto **disegnato**, e distinto: «nessun clan ancora» non è «questa pagina non
+      esiste»
+- [x] **Dettaglio clan** → `GET /clans/{clanId}` — `src/routes/_auth/clans/$clanId.tsx`.
+      `400` e `404` restano distinti a schermo (il backend li separa di proposito), e su
+      un `404` **non** si offre di riprovare: non cambia esito
+- [x] **Dettaglio squad**, sola lettura → `GET /squads/{squadId}` —
+      `src/routes/_auth/squads/$squadId.tsx`: nome, clan come link, gioco e **piattaforma**
+      come badge sui token semantici, leader marcato **dentro** la formazione (`members`
+      lo include già, `ADR-005` D1), squad sciolta dichiarata
+- [x] **`pending` reso a doppio verso**: «Inviti» e «Richieste» in due sezioni separate e
+      nominate. L'invito parte dalla squad, la richiesta dalla persona: un elenco unico
+      costringerebbe a leggere il tipo riga per riga
+- [x] Nessun bottone di azione sulla pagina squad, nemmeno disabilitato — un controllo
+      che non fa nulla è una promessa che la pagina non può mantenere. Una riga dice che
+      le azioni sono FE-M2b (verificato da un test: zero `button` nella pagina)
+- [x] `src/features/clans/queries.ts` — un file per il dominio (clan e squad stanno
+      insieme anche nel backend), **chiavi di cache scritte per esteso e gerarchiche**
+      (`['clans']` → `['clans','list']` → `['clans','detail',id]`), come vuole `ADR-002`
+- [x] `cooldownUntilFrom()` in `src/lib/api/errors.ts`: la data di sblocco del lock
+      anti-mercenari, estratta dai `details` del `409`. Ingresso non fidato, `null` per
+      tutto ciò che non è una data leggibile, **mai un'eccezione** — il caso insidioso è
+      `new Date('garbage')`, che non lancia ma produce un `Invalid Date`
+- [x] `src/features/clans/README.md` con intento, rotte usate e decisioni rimandate
+- [x] **20 test nuovi** (52 in totale, da 32): gate su entrambe le rotte nuove,
+      paginazione e suoi bordi, normalizzazione di `?page=0`, oltre-fine, stato vuoto,
+      `404` del dettaglio, sezioni pending separate, e i cinque casi di `cooldownUntil`
+- [x] Link «Sfoglia i clan» dalla home. `AppShell` **non** è stato toccato: la barra di
+      navigazione è un pezzo di prodotto, non una riga da aggiungere di straforo
+
+**Non consegnato, e perché:** la sezione «squad del clan» nel dettaglio clan — il
+contratto non la permette (vedi dipendenze aperte). I nomi al posto degli id, per lo
+stesso motivo. Le pagine fuori dal gate, in attesa della decisione sulla visibilità.
+
+## FE-M2b — Scrittura _(non iniziata)_
+
+- [ ] Creazione di un clan → `POST /clans`
+- [ ] Creazione di una squad nel clan → `POST /clans/{clanId}/squads`, con `platform`
+      **obbligatoria** nel corpo
+- [ ] Invito a una squad → `POST /squads/{squadId}/invite`
+- [ ] Richiesta di ingresso → `POST /squads/{squadId}/request`
+- [ ] Accettazione e rifiuto → `POST /squads/{squadId}/respond`
+- [ ] Uscita da una squad → `POST /squads/{squadId}/leave`; espulsione → `.../kick`;
+      passaggio di leadership → `.../transfer-leadership`
+- [ ] **Errori di dominio a UI**, ed è la voce che vale più delle altre: il `409` del
+      **lock anti-mercenari di 14 giorni** va spiegato **prima** del tentativo, con la
+      data di sblocco già disponibile via `cooldownUntilFrom()`. Un errore che arriva
+      dopo il click è un'esperienza sbagliata
+- [ ] Invalidazione della cache dopo ogni scrittura, sulle chiavi di `features/clans`
+- [ ] Allineare `ApiErrorDetail` al contratto (`path` e `message` opzionali)
+- [ ] Visualizzazione dello storico di membership (nel backend è una serie di eventi
+      append-only, non uno stato: la UI deve mostrarlo come una cronologia)
+- [ ] Distinzione visiva chiara tra identità (clan) e formazione (squad)
+- [ ] Ruoli dentro il clan: chi può invitare, chi può sciogliere — **da definire con il
+      backend**
 
 ---
 

@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import { ApiError, isApiErrorBody, toApiError } from '@/lib/api/errors';
+import {
+  ApiError,
+  cooldownUntilFrom,
+  isApiErrorBody,
+  toApiError
+} from '@/lib/api/errors';
 
 describe('toApiError', () => {
   test('usa il corpo del backend quando rispetta il formato di API_CONVENTIONS', () => {
@@ -66,5 +71,87 @@ describe('isApiErrorBody', () => {
     expect(isApiErrorBody({ statusCode: 400, error: 'Bad Request' })).toBe(
       false
     );
+  });
+});
+
+describe('cooldownUntilFrom', () => {
+  /** Il 409 del lock anti-mercenari, come lo manda il backend. */
+  function cooldownConflict(details?: unknown): ApiError {
+    return toApiError(new Response(null, { status: 409 }), {
+      statusCode: 409,
+      error: 'Conflict',
+      message: 'Rientro non ancora possibile in questo gioco.',
+      ...(details === undefined ? {} : { details })
+    });
+  }
+
+  test('legge la data quando il backend la manda', () => {
+    // Arrange
+    const error = cooldownConflict([
+      {
+        path: '/squadId',
+        message: 'cooldown attivo',
+        cooldownUntil: '2026-08-25T10:00:00.000Z'
+      }
+    ]);
+
+    // Act
+    const until = cooldownUntilFrom(error);
+
+    // Assert
+    expect(until).toBeInstanceOf(Date);
+    expect(until?.toISOString()).toBe('2026-08-25T10:00:00.000Z');
+  });
+
+  test('null se il details c’è ma la data non c’è', () => {
+    // Arrange — un 409 di conflitto qualsiasi, senza cooldown
+    const error = cooldownConflict([
+      { path: '/name', message: 'nome già in uso' }
+    ]);
+
+    // Act & Assert
+    expect(cooldownUntilFrom(error)).toBeNull();
+  });
+
+  test('null su una data malformata, senza lanciare', () => {
+    // Arrange — `new Date('not-a-date')` non lancia: produce un Invalid Date,
+    // ed è quello il percorso che deve restituire null
+    const error = cooldownConflict([
+      {
+        path: '/squadId',
+        message: 'cooldown attivo',
+        cooldownUntil: 'not-a-date'
+      }
+    ]);
+
+    // Act
+    const until = cooldownUntilFrom(error);
+
+    // Assert — null per valore, non per eccezione
+    expect(until).toBeNull();
+  });
+
+  test('null quando details non c’è affatto', () => {
+    // Arrange
+    const error = cooldownConflict();
+
+    // Act & Assert
+    expect(error.details).toEqual([]);
+    expect(cooldownUntilFrom(error)).toBeNull();
+  });
+
+  test('null fuori dal 409, e su ciò che non è un ApiError', () => {
+    // Arrange — la stessa data, ma su uno status che il contratto non prevede
+    const wrongStatus = toApiError(new Response(null, { status: 400 }), {
+      statusCode: 400,
+      error: 'Bad Request',
+      message: 'Richiesta non valida.',
+      details: [{ path: '/squadId', cooldownUntil: '2026-08-25T10:00:00.000Z' }]
+    });
+
+    // Act & Assert
+    expect(cooldownUntilFrom(wrongStatus)).toBeNull();
+    expect(cooldownUntilFrom(new TypeError('Failed to fetch'))).toBeNull();
+    expect(cooldownUntilFrom(null)).toBeNull();
   });
 });

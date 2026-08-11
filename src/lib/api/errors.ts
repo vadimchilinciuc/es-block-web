@@ -8,6 +8,12 @@
 export interface ApiErrorDetail {
   path: string;
   message: string;
+  /**
+   * Solo sul `409` di cooldown del lock anti-mercenari: quando il rientro sarà
+   * possibile. Il contratto lo dichiara qui dentro, accanto ai campi rifiutati
+   * (`ErrorResponse.details[].cooldownUntil`), e non in un campo a sé.
+   */
+  cooldownUntil?: string;
 }
 
 /** Il corpo di una risposta di errore, come lo produce il backend. */
@@ -99,4 +105,40 @@ export function toApiError(response: Response, body: unknown): ApiError {
         ? 'Errore del server. Riprova tra qualche istante.'
         : 'Risposta non riconosciuta dal server.'
   });
+}
+
+/**
+ * Lo status del conflitto di dominio. È l'unico su cui il backend accompagna
+ * `details` con una data: il lock anti-mercenari di 14 giorni (`ADR-005` del
+ * backend) rifiuta l'ingresso in una squad con un `409`.
+ */
+const CONFLICT_STATUS = 409;
+
+/**
+ * La data in cui il cooldown scade, presa dal `409` che lo ha rifiutato.
+ *
+ * Serve a dire **quando** si potrà rientrare invece del solo «non puoi»: una
+ * regola che si spiega prima è un'esperienza diversa da un errore che arriva
+ * dopo il tentativo.
+ *
+ * L'ingresso non è dato fidato — è un corpo JSON arrivato dalla rete — quindi
+ * qui non si assume niente: si restituisce `null` per tutto ciò che non è una
+ * data leggibile, e non si lancia mai. Il caso insidioso è che
+ * `new Date('garbage')` **non** lancia: produce un `Invalid Date`, il cui
+ * `getTime()` è `NaN`. Senza quel controllo la data malformata passerebbe di
+ * qui intatta e andrebbe a rompere la formattazione a schermo, cioè lontano
+ * da dove si può capire cosa è successo.
+ */
+export function cooldownUntilFrom(error: unknown): Date | null {
+  if (!(error instanceof ApiError)) return null;
+  if (error.statusCode !== CONFLICT_STATUS) return null;
+
+  for (const detail of error.details) {
+    if (typeof detail.cooldownUntil !== 'string') continue;
+
+    const parsed = new Date(detail.cooldownUntil);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+
+  return null;
 }

@@ -1,4 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute } from '@tanstack/react-router';
+
+import { FIRST_PAGE } from '@/features/clans/queries';
 
 export const Route = createFileRoute('/')({
   component: Home
@@ -36,6 +38,16 @@ function Home() {
           <span className="font-medium">generato da OpenAPI</span>
         </li>
       </ul>
+
+      {/* L'elenco richiede una sessione: `GET /clans` è autenticata. Chi non
+          ce l'ha atterra sul login e torna qui dopo, per il gate di `_auth`. */}
+      <Link
+        to="/clans"
+        search={{ page: FIRST_PAGE }}
+        className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-surface px-4 py-2 font-medium text-fg"
+      >
+        Sfoglia i clan
+      </Link>
 
       <p className="text-xs text-muted">
         Stato e prossimi passi: <code>docs/MILESTONE_TRACKER.md</code>

@@ -1,0 +1,108 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+
+import { api, unwrap } from '@/lib/api/client';
+import type { components } from '@/lib/api/schema';
+
+/**
+ * Lettura di clan e squad. Un dominio solo, un file solo: nel backend clan e
+ * squad stanno insieme (`ADR-003-clan-squad`, `ADR-005-membership`), e la squad
+ * non esiste fuori dal clan che la contiene. Le azioni di scrittura — invito,
+ * richiesta, risposta, uscita — arrivano con FE-M2b e vivono qui accanto, così
+ * condividono il namespace delle chiavi che serve per invalidare.
+ *
+ * **Solo lettura, e solo ciò che il contratto offre.** In particolare non c'è
+ * modo di elencare le squad di un clan: `GET /clans/{clanId}/squads` non
+ * esiste, e `Clan` non le contiene. Vedi il README di questa cartella.
+ */
+
+const CLANS_PATH = '/api/public/v1/clans';
+const CLAN_DETAIL_PATH = '/api/public/v1/clans/{clanId}';
+const SQUAD_DETAIL_PATH = '/api/public/v1/squads/{squadId}';
+
+export type Clan = components['schemas']['Clan'];
+export type ClanPage = components['schemas']['ClanPage'];
+export type Squad = components['schemas']['Squad'];
+
+/** Un elemento di `Squad.pending`: un invito o una richiesta in attesa. */
+export type SquadPending = Squad['pending'][number];
+
+/**
+ * Quanti clan per pagina. Il contratto accetta `limit` fra 1 e 100 e risponde
+ * `400` fuori intervallo (`API_CONVENTIONS.md` §2): il valore si dichiara qui
+ * una volta, non si sparge nelle pagine.
+ */
+export const CLANS_PAGE_SIZE = 20;
+
+/** La prima pagina secondo il contratto: `page` è 1-based, non 0-based. */
+export const FIRST_PAGE = 1;
+
+/**
+ * Chiavi di cache scritte per esteso, nel file che le usa.
+ *
+ * `ADR-002` sceglie `openapi-typescript` + `openapi-fetch` invece di un
+ * generatore di hook proprio perché le chiavi restino una decisione visibile:
+ * quando FE-M2b dovrà invalidare una squad dopo un invito, deve poter leggere
+ * da qui quale chiave tocca, senza inseguirla dentro un file generato.
+ *
+ * Sono gerarchiche: `['clans']` invalida tutto il dominio, `['clans', 'list']`
+ * solo gli elenchi, `['clans', 'detail', id]` un clan solo.
+ */
+export const clanKeys = {
+  all: ['clans'] as const,
+  lists: ['clans', 'list'] as const,
+  list: (page: number, limit: number) =>
+    ['clans', 'list', { page, limit }] as const,
+  detail: (clanId: string) => ['clans', 'detail', clanId] as const
+};
+
+export const squadKeys = {
+  all: ['squads'] as const,
+  detail: (squadId: string) => ['squads', 'detail', squadId] as const
+};
+
+/**
+ * L'elenco paginato dei clan.
+ *
+ * `keepPreviousData` tiene a schermo la pagina precedente mentre arriva la
+ * successiva: senza, ogni cambio di pagina svuoterebbe la lista e la
+ * rimonterebbe: il contenuto salta, e su un telefono si perde il segno.
+ */
+export function useClans(page: number, limit: number = CLANS_PAGE_SIZE) {
+  return useQuery({
+    queryKey: clanKeys.list(page, limit),
+    queryFn: () =>
+      unwrap(api.GET(CLANS_PATH, { params: { query: { page, limit } } })),
+    placeholderData: keepPreviousData
+  });
+}
+
+/**
+ * Il dettaglio di un clan. Un `clanId` malformato è un `400`, uno inesistente
+ * un `404`: il backend li distingue di proposito (`schema.d.ts`, descrizione
+ * della rotta), e la pagina può quindi dire cose diverse.
+ */
+export function useClan(clanId: string) {
+  return useQuery({
+    queryKey: clanKeys.detail(clanId),
+    queryFn: () =>
+      unwrap(api.GET(CLAN_DETAIL_PATH, { params: { path: { clanId } } }))
+  });
+}
+
+/** Il dettaglio di una squad, con formazione e richieste in attesa. */
+export function useSquad(squadId: string) {
+  return useQuery({
+    queryKey: squadKeys.detail(squadId),
+    queryFn: () =>
+      unwrap(api.GET(SQUAD_DETAIL_PATH, { params: { path: { squadId } } }))
+  });
+}
+
+/**
+ * Quante pagine copre un totale. È `1` anche quando non c'è niente: una lista
+ * vuota è «pagina 1 di 1», non «pagina 1 di 0».
+ */
+export function pageCount(total: number, limit: number): number {
+  if (limit <= 0) return FIRST_PAGE;
+  return Math.max(FIRST_PAGE, Math.ceil(total / limit));
+}

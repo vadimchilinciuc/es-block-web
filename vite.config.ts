@@ -76,6 +76,14 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
     css: false,
-    include: ['src/**/*.{test,spec}.{ts,tsx}']
+    include: ['src/**/*.{test,spec}.{ts,tsx}'],
+    // I test di flusso montano l'app intera in jsdom e navigano davvero: il
+    // primo di ogni file paga il caricamento dei moduli e sta già sopra i due
+    // secondi. Con i 5s di default bastava che la macchina fosse occupata —
+    // o che l'output finisse in una pipe — per farne scadere una dozzina tutti
+    // insieme, sempre per timeout e mai per un'asserzione: un rosso che non
+    // parlava del codice. Il margine è largo di proposito; un test che ci
+    // arriva davvero è un test rotto, e va guardato invece che riavviato.
+    testTimeout: 20_000
   }
 });

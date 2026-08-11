@@ -14,6 +14,9 @@ import { Route as AuthRouteImport } from './routes/_auth';
 import { Route as LoginRouteImport } from './routes/login';
 import { Route as RegisterRouteImport } from './routes/register';
 import { Route as AuthProfileRouteImport } from './routes/_auth/profile';
+import { Route as AuthClansIndexRouteImport } from './routes/_auth/clans/index';
+import { Route as AuthClansClanIdRouteImport } from './routes/_auth/clans/$clanId';
+import { Route as AuthSquadsSquadIdRouteImport } from './routes/_auth/squads/$squadId';
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -39,18 +42,39 @@ const AuthProfileRoute = AuthProfileRouteImport.update({
   path: '/profile',
   getParentRoute: () => AuthRoute,
 } as any);
+const AuthClansIndexRoute = AuthClansIndexRouteImport.update({
+  id: '/clans/',
+  path: '/clans/',
+  getParentRoute: () => AuthRoute,
+} as any);
+const AuthClansClanIdRoute = AuthClansClanIdRouteImport.update({
+  id: '/clans/$clanId',
+  path: '/clans/$clanId',
+  getParentRoute: () => AuthRoute,
+} as any);
+const AuthSquadsSquadIdRoute = AuthSquadsSquadIdRouteImport.update({
+  id: '/squads/$squadId',
+  path: '/squads/$squadId',
+  getParentRoute: () => AuthRoute,
+} as any);
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute;
   '/login': typeof LoginRoute;
   '/register': typeof RegisterRoute;
   '/profile': typeof AuthProfileRoute;
+  '/clans/$clanId': typeof AuthClansClanIdRoute;
+  '/squads/$squadId': typeof AuthSquadsSquadIdRoute;
+  '/clans/': typeof AuthClansIndexRoute;
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute;
   '/login': typeof LoginRoute;
   '/register': typeof RegisterRoute;
   '/profile': typeof AuthProfileRoute;
+  '/clans/$clanId': typeof AuthClansClanIdRoute;
+  '/squads/$squadId': typeof AuthSquadsSquadIdRoute;
+  '/clans': typeof AuthClansIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -59,13 +83,39 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute;
   '/register': typeof RegisterRoute;
   '/_auth/profile': typeof AuthProfileRoute;
+  '/_auth/clans/$clanId': typeof AuthClansClanIdRoute;
+  '/_auth/squads/$squadId': typeof AuthSquadsSquadIdRoute;
+  '/_auth/clans/': typeof AuthClansIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: '/' | '/login' | '/register' | '/profile';
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/register'
+    | '/profile'
+    | '/clans/$clanId'
+    | '/squads/$squadId'
+    | '/clans/';
   fileRoutesByTo: FileRoutesByTo;
-  to: '/' | '/login' | '/register' | '/profile';
-  id: '__root__' | '/' | '/_auth' | '/login' | '/register' | '/_auth/profile';
+  to:
+    | '/'
+    | '/login'
+    | '/register'
+    | '/profile'
+    | '/clans/$clanId'
+    | '/squads/$squadId'
+    | '/clans';
+  id:
+    | '__root__'
+    | '/'
+    | '/_auth'
+    | '/login'
+    | '/register'
+    | '/_auth/profile'
+    | '/_auth/clans/$clanId'
+    | '/_auth/squads/$squadId'
+    | '/_auth/clans/';
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -112,15 +162,42 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthProfileRouteImport;
       parentRoute: typeof AuthRoute;
     };
+    '/_auth/clans/': {
+      id: '/_auth/clans/';
+      path: '/clans';
+      fullPath: '/clans/';
+      preLoaderRoute: typeof AuthClansIndexRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
+    '/_auth/clans/$clanId': {
+      id: '/_auth/clans/$clanId';
+      path: '/clans/$clanId';
+      fullPath: '/clans/$clanId';
+      preLoaderRoute: typeof AuthClansClanIdRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
+    '/_auth/squads/$squadId': {
+      id: '/_auth/squads/$squadId';
+      path: '/squads/$squadId';
+      fullPath: '/squads/$squadId';
+      preLoaderRoute: typeof AuthSquadsSquadIdRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
   }
 }
 
 interface AuthRouteChildren {
   AuthProfileRoute: typeof AuthProfileRoute;
+  AuthClansClanIdRoute: typeof AuthClansClanIdRoute;
+  AuthSquadsSquadIdRoute: typeof AuthSquadsSquadIdRoute;
+  AuthClansIndexRoute: typeof AuthClansIndexRoute;
 }
 
 const AuthRouteChildren: AuthRouteChildren = {
   AuthProfileRoute: AuthProfileRoute,
+  AuthClansClanIdRoute: AuthClansClanIdRoute,
+  AuthSquadsSquadIdRoute: AuthSquadsSquadIdRoute,
+  AuthClansIndexRoute: AuthClansIndexRoute,
 };
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren);
